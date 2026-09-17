@@ -1,0 +1,405 @@
+import React, { useState, useEffect } from 'react';
+import { StaffUser, Patient, Role } from './types';
+import { store } from './services/store';
+import { AHCLogo } from './components/common/AHCLogo';
+import { ToastContainer } from './components/common/ToastContainer';
+import { NotificationDrawer } from './components/common/NotificationDrawer';
+import { ProfilePhotoModal } from './components/common/ProfilePhotoModal';
+import { ThemeToggle } from './components/common/ThemeToggle';
+import { CommandPaletteModal } from './components/common/CommandPaletteModal';
+import { LoginPage } from './components/auth/LoginPage';
+import { ReceptionistDashboard } from './components/dashboards/ReceptionistDashboard';
+import { DoctorDashboard } from './components/dashboards/DoctorDashboard';
+import { LabDashboard } from './components/dashboards/LabDashboard';
+import { PharmacyDashboard } from './components/dashboards/PharmacyDashboard';
+import { PatientDashboard } from './components/dashboards/PatientDashboard';
+import { AdminDashboard } from './components/dashboards/AdminDashboard';
+import { AdminAuthModal } from './components/auth/AdminAuthModal';
+import {
+  LogOut,
+  Building,
+  Stethoscope,
+  FlaskConical,
+  Pill,
+  ShieldCheck,
+  Heart,
+  User,
+  RefreshCw,
+  Globe,
+  Camera,
+  Search,
+  Command,
+  Lock,
+} from 'lucide-react';
+
+export default function App() {
+  const [currentUser, setCurrentUser] = useState<{
+    type: 'staff' | 'patient';
+    data: StaffUser | Patient;
+  } | null>(null);
+
+  const [activePortalRole, setActivePortalRole] = useState<Role | null>(null);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Shift+?)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore shortcut hotkeys when typing in form input / textarea (unless it's Escape or Ctrl+K / Cmd+K)
+      const targetTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      const isInput = targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select';
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('ahc_action_new_patient'));
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        const root = document.documentElement;
+        if (root.classList.contains('dark')) {
+          root.classList.remove('dark');
+          localStorage.setItem('ahc_theme', 'light');
+        } else {
+          root.classList.add('dark');
+          localStorage.setItem('ahc_theme', 'dark');
+        }
+        return;
+      }
+
+      if (e.key === '?' && !isInput) {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+        return;
+      }
+
+      if (e.key === 'Escape' && isCommandPaletteOpen) {
+        setIsCommandPaletteOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCommandPaletteOpen]);
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('ahc_active_session', JSON.stringify(currentUser));
+      if (activePortalRole) {
+        localStorage.setItem('ahc_active_role', activePortalRole);
+      }
+    } else {
+      localStorage.removeItem('ahc_active_session');
+      localStorage.removeItem('ahc_active_role');
+      setActivePortalRole(null);
+    }
+  }, [currentUser, activePortalRole]);
+
+  // Keep currentUser state in sync when store updates profile photo or user info
+  useEffect(() => {
+    const unsubscribe = store.subscribe(() => {
+      if (currentUser) {
+        if (currentUser.type === 'staff') {
+          const updated = store.getStaff().find((s) => s.id === currentUser.data.id);
+          if (updated) {
+            setCurrentUser({ type: 'staff', data: updated });
+          }
+        } else {
+          const updated = store.getPatients().find((p) => p.id === currentUser.data.id);
+          if (updated) {
+            setCurrentUser({ type: 'patient', data: updated });
+          }
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, [currentUser]);
+
+  const handleLoginSuccess = (
+    user: { type: 'staff' | 'patient'; data: StaffUser | Patient },
+    portalRole?: Role
+  ) => {
+    setCurrentUser(user);
+    if (user.type === 'patient') {
+      setActivePortalRole('patient');
+      localStorage.setItem('ahc_active_role', 'patient');
+    } else {
+      const roleToSet = portalRole || (user.data as StaffUser).role;
+      setActivePortalRole(roleToSet);
+      localStorage.setItem('ahc_active_role', roleToSet);
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setActivePortalRole(null);
+    localStorage.removeItem('ahc_active_session');
+  };
+
+  if (!currentUser || !activePortalRole) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  const isStaff = currentUser.type === 'staff';
+  const staffData = isStaff ? (currentUser.data as StaffUser) : null;
+  const patientData = !isStaff ? (currentUser.data as Patient) : null;
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 flex flex-col justify-between">
+      {/* Universal Professional Polish Top Application Header */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <AHCLogo size="md" showText={true} />
+            <span className="hidden md:inline-block h-6 w-px bg-slate-200" />
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
+              AHC Cloud Healthcare Console
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full shadow-2xs">
+              <Globe className="w-3.5 h-3.5 text-emerald-600" />
+              www.AHC Cloud.com.pk
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Super Admin & Hospital Admin Universal Portal Switcher (Gulab Khan, Hassan, Awais) */}
+            {isStaff && staffData?.role === 'admin' && (
+              <div className="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-xl text-[11px] font-bold">
+                <button
+                  onClick={() => setActivePortalRole('admin')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    activePortalRole === 'admin' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Admin
+                </button>
+                <button
+                  onClick={() => setActivePortalRole('receptionist')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    activePortalRole === 'receptionist' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Reception
+                </button>
+                <button
+                  onClick={() => setActivePortalRole('doctor')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    activePortalRole === 'doctor' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Doctor
+                </button>
+                <button
+                  onClick={() => setActivePortalRole('lab')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    activePortalRole === 'lab' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Lab
+                </button>
+                <button
+                  onClick={() => setActivePortalRole('pharmacy')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    activePortalRole === 'pharmacy' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Pharmacy
+                </button>
+              </div>
+            )}
+
+            {/* Dual Role Toggle for Gulab Khan & Hassan */}
+            {isStaff && staffData?.isReceptionistAndAdmin && staffData?.role !== 'admin' && (
+              <div className="flex items-center bg-slate-100 border border-slate-200 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  onClick={() => setActivePortalRole('receptionist')}
+                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                    activePortalRole === 'receptionist'
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Reception
+                </button>
+                <button
+                  onClick={() => setActivePortalRole('admin')}
+                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                    activePortalRole === 'admin'
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Admin
+                </button>
+              </div>
+            )}
+
+            {/* Live Sync Status Indicator */}
+            <div className="hidden lg:flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold px-2.5 py-1 rounded-lg">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Sync Active
+            </div>
+
+            {/* Global Command Palette / Search Trigger Button */}
+            <button
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-slate-600 dark:text-slate-300 hover:text-teal-900 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
+              title="Open Quick Search & Commands (Ctrl+K / Cmd+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition-transform" />
+              <span className="hidden sm:inline">Commands</span>
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400 font-bold">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            {/* Night Shift Theme Toggle Switch */}
+            <ThemeToggle showLabel={true} />
+
+            {/* Real-time Notification Bell Drawer */}
+            <NotificationDrawer />
+
+            {/* Current Session Profile Info with Custom Photo Upload */}
+            <button
+              onClick={() => setIsPhotoModalOpen(true)}
+              className="flex items-center gap-2.5 bg-slate-50 hover:bg-teal-50/50 border border-slate-200 hover:border-teal-200 px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer group"
+              title="Click to change profile photo"
+            >
+              <div className="relative w-8 h-8 rounded-full overflow-hidden bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 border border-teal-200 shadow-xs">
+                {(isStaff ? staffData?.photoUrl : patientData?.photoUrl) ? (
+                  <img
+                    src={isStaff ? staffData?.photoUrl : patientData?.photoUrl}
+                    alt={isStaff ? staffData?.name : patientData?.name}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  isStaff ? staffData?.name.substring(0, 2).toUpperCase() : patientData?.name.substring(0, 2).toUpperCase()
+                )}
+                <div className="absolute inset-0 bg-teal-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <Camera className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="hidden sm:block text-left">
+                <span className="font-bold text-slate-800 group-hover:text-teal-900 block leading-tight flex items-center gap-1">
+                  {isStaff ? staffData?.name : patientData?.name}
+                </span>
+                <span className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">
+                  {isStaff ? activePortalRole?.toUpperCase() : `PATIENT (${patientData?.id})`}
+                </span>
+              </div>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="p-2 bg-white hover:bg-slate-100 text-slate-500 hover:text-rose-600 rounded-xl border border-slate-200 transition-colors"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Profile Photo Upload Modal */}
+      {isPhotoModalOpen && currentUser && (
+        <ProfilePhotoModal
+          user={currentUser.data}
+          userType={currentUser.type}
+          onClose={() => setIsPhotoModalOpen(false)}
+        />
+      )}
+
+      {/* Global Command Palette & Shortcuts Modal */}
+      {currentUser && (
+        <CommandPaletteModal
+          isOpen={isCommandPaletteOpen}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          currentUser={currentUser}
+          activePortalRole={activePortalRole}
+          onRoleSwitch={(role) => {
+            setActivePortalRole(role);
+            localStorage.setItem('ahc_active_role', role);
+          }}
+        />
+      )}
+
+      {/* Main Dashboard Workspace Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1">
+        {activePortalRole === 'receptionist' && staffData && (
+          <ReceptionistDashboard currentUser={staffData} />
+        )}
+
+        {activePortalRole === 'doctor' && staffData && (
+          <DoctorDashboard currentUser={staffData} />
+        )}
+
+        {activePortalRole === 'lab' && staffData && (
+          <LabDashboard currentUser={staffData} />
+        )}
+
+        {activePortalRole === 'pharmacy' && staffData && (
+          <PharmacyDashboard currentUser={staffData} />
+        )}
+
+        {activePortalRole === 'admin' && staffData && (
+          <AdminDashboard currentUser={staffData} />
+        )}
+
+        {activePortalRole === 'patient' && patientData && (
+          <PatientDashboard currentPatient={patientData} onLogout={handleLogout} />
+        )}
+      </main>
+
+      {/* Floating Real-Time Toast Alerts Container */}
+      <ToastContainer />
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-slate-200 text-slate-500 text-[11px] py-3.5 px-6">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p>© 2026 AHC Cloud • Hospital Management Ecosystem • <strong>www.AHC Cloud.com.pk</strong></p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => {
+                if (isStaff && staffData?.role === 'admin') {
+                  setActivePortalRole('admin');
+                } else {
+                  setIsAdminModalOpen(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-teal-700 font-bold transition-all border border-slate-200 cursor-pointer text-[11px]"
+              title="Admin Portal Access"
+            >
+              <Lock className="w-3 h-3 text-teal-600" />
+              <span>Admin Portal (Sign-Up / Login)</span>
+              {!store.isMasterAdminSlotClaimed() ? (
+                <span className="text-[9px] bg-teal-600 text-white px-1.5 py-0.2 rounded-full font-black animate-pulse">
+                  1 Slot Open
+                </span>
+              ) : null}
+            </button>
+            <div className="flex gap-3 font-mono text-[10px] text-slate-400">
+              <span>Clinic: AHC Main</span>
+              <span>Lahore, Pakistan</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Admin Auth Modal (Single-slot sign up or admin login) */}
+      <AdminAuthModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        onLoginSuccess={(user, role) => handleLoginSuccess(user, role)}
+      />
+    </div>
+  );
+}

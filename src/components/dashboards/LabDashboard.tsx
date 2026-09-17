@@ -1,0 +1,313 @@
+import React, { useState, useEffect } from 'react';
+import { StaffUser, LabTestOrder, LabTestResultItem } from '../../types';
+import { store } from '../../services/store';
+import { AttendanceWidget } from '../common/AttendanceWidget';
+import { PrintModal } from '../common/PrintModal';
+import {
+  FlaskConical,
+  CheckCircle2,
+  Clock,
+  Printer,
+  FileText,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  Search,
+} from 'lucide-react';
+
+interface LabDashboardProps {
+  currentUser: StaffUser;
+}
+
+export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
+  const [labOrders, setLabOrders] = useState<LabTestOrder[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<LabTestOrder | null>(null);
+  const [printableOrder, setPrintableOrder] = useState<LabTestOrder | null>(null);
+
+  // Result Entry Form State
+  const [resultSummary, setResultSummary] = useState('');
+  const [detailedResults, setDetailedResults] = useState<LabTestResultItem[]>([
+    { parameter: 'Hemoglobin (Hb)', value: '14.0', unit: 'g/dL', referenceRange: '13.5 - 17.5', status: 'normal' },
+    { parameter: 'TLC / WBC', value: '8,500', unit: '/cmm', referenceRange: '4,000 - 11,000', status: 'normal' },
+  ]);
+
+  useEffect(() => {
+    const syncData = () => {
+      setLabOrders(store.getLabOrders());
+    };
+    syncData();
+    const unsubscribe = store.subscribe(syncData);
+    return () => unsubscribe();
+  }, []);
+
+  const pendingOrders = labOrders.filter((l) => l.status === 'pending');
+  const completedOrders = labOrders.filter((l) => l.status === 'completed');
+
+  const handleOpenResultEntry = (order: LabTestOrder) => {
+    setSelectedOrder(order);
+    setResultSummary(`Pathology analysis completed for ${order.testName}. Findings within specified clinical limits.`);
+    setDetailedResults([
+      { parameter: `${order.testName} Parameter 1`, value: 'Normal', unit: 'Index', referenceRange: '0 - 10', status: 'normal' },
+    ]);
+  };
+
+  const handleAddParameter = () => {
+    setDetailedResults([
+      ...detailedResults,
+      { parameter: '', value: '', unit: '', referenceRange: '', status: 'normal' },
+    ]);
+  };
+
+  const handleRemoveParameter = (index: number) => {
+    setDetailedResults(detailedResults.filter((_, i) => i !== index));
+  };
+
+  const handleUpdateParameter = (index: number, field: keyof LabTestResultItem, value: any) => {
+    setDetailedResults(
+      detailedResults.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const handleSubmitResult = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrder) return;
+
+    store.submitLabResult(selectedOrder.id, resultSummary, currentUser.name, detailedResults);
+    setSelectedOrder(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <AttendanceWidget currentUser={currentUser} />
+
+      {/* Header Banner */}
+      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center font-bold text-lg shrink-0">
+            <FlaskConical className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Pathology Lab & Diagnostic Desk</h2>
+            <p className="text-xs text-slate-500 font-medium">
+              Technician: {currentUser.name} • Central Pathology & Hematology
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs">
+          <div className="bg-orange-50 text-orange-700 border border-orange-100 px-4 py-2 rounded-lg font-semibold">
+            Pending Tests: <strong className="text-orange-900 text-sm font-bold">{pendingOrders.length}</strong>
+          </div>
+          <div className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-4 py-2 rounded-lg font-semibold">
+            Completed: <strong className="text-emerald-900 text-sm font-bold">{completedOrders.length}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Pending Tests Panel */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" /> Pending Lab Orders ({pendingOrders.length})
+            </h3>
+          </div>
+
+          <div className="space-y-3">
+            {pendingOrders.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No pending lab test orders.</p>
+            ) : (
+              pendingOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-teal-800">{order.id}</span>
+                      <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded uppercase">
+                        Pending
+                      </span>
+                    </div>
+                    <h4 className="font-extrabold text-slate-900 text-sm mt-0.5">{order.testName}</h4>
+                    <p className="text-slate-500">
+                      Patient: <strong>{order.patientName}</strong> ({order.patientId}) • Ref: {order.doctorName}
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => handleOpenResultEntry(order)}
+                    className="bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition-colors shrink-0 shadow-sm"
+                  >
+                    Input Results
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Completed Tests Archive Panel */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex justify-between items-center border-b pb-3">
+            <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Completed Lab Reports ({completedOrders.length})
+            </h3>
+          </div>
+
+          <div className="space-y-3 max-h-[500px] overflow-y-auto">
+            {completedOrders.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No completed lab reports available.</p>
+            ) : (
+              completedOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-teal-800">{order.id}</span>
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded uppercase">
+                        Completed
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-slate-900 text-sm mt-0.5">{order.testName}</h4>
+                    <p className="text-slate-500">Patient: {order.patientName}</p>
+                  </div>
+
+                  <button
+                    onClick={() => setPrintableOrder(order)}
+                    className="p-2 bg-white hover:bg-teal-600 hover:text-white border border-slate-200 rounded-lg transition-all shadow-sm"
+                    title="Print Lab Report"
+                  >
+                    <Printer className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Result Entry Modal */}
+      {selectedOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden">
+            <div className="bg-teal-900 text-white p-4 flex justify-between items-center">
+              <h3 className="font-extrabold text-sm uppercase tracking-wider">
+                Input Lab Result: {selectedOrder.testName} ({selectedOrder.patientName})
+              </h3>
+              <button onClick={() => setSelectedOrder(null)} className="text-slate-300 hover:text-white">
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitResult} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Overall Impression / Summary
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  value={resultSummary}
+                  onChange={(e) => setResultSummary(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center border-b pb-2">
+                  <span className="text-xs font-bold text-slate-700 uppercase">Test Parameter Breakdown</span>
+                  <button
+                    type="button"
+                    onClick={handleAddParameter}
+                    className="text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1 rounded-lg border border-teal-200"
+                  >
+                    + Add Parameter
+                  </button>
+                </div>
+
+                {detailedResults.map((item, idx) => (
+                  <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-12 gap-2 text-xs items-center">
+                    <div className="col-span-4">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Parameter Name"
+                        value={item.parameter}
+                        onChange={(e) => handleUpdateParameter(idx, 'parameter', e.target.value)}
+                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-bold"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Value"
+                        value={item.value}
+                        onChange={(e) => handleUpdateParameter(idx, 'value', e.target.value)}
+                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono font-bold"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="text"
+                        placeholder="Unit"
+                        value={item.unit}
+                        onChange={(e) => handleUpdateParameter(idx, 'unit', e.target.value)}
+                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="text"
+                        placeholder="Ref Range"
+                        value={item.referenceRange}
+                        onChange={(e) => handleUpdateParameter(idx, 'referenceRange', e.target.value)}
+                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono text-[11px]"
+                      />
+                    </div>
+                    <div className="col-span-2 flex items-center justify-between">
+                      <select
+                        value={item.status}
+                        onChange={(e) => handleUpdateParameter(idx, 'status', e.target.value)}
+                        className="bg-white border border-slate-300 rounded p-1 text-[10px] font-bold"
+                      >
+                        <option value="normal">Normal</option>
+                        <option value="abnormal">Abnormal</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveParameter(idx)}
+                        className="text-rose-500 p-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs py-3.5 rounded-xl uppercase tracking-wider transition-all shadow-lg"
+              >
+                Publish Completed Lab Report
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Report Modal */}
+      {printableOrder && (
+        <PrintModal
+          type="lab"
+          data={printableOrder}
+          onClose={() => setPrintableOrder(null)}
+        />
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,12 @@
+{
+  "entities": {
+    "hospital_store": {
+      "title": "Hospital Store Collection",
+      "description": "Hospital records synchronized across all devices",
+      "properties": {
+        "data": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      }
+    }
+  }
+}

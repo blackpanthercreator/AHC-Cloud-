@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+/* Night Shift Dark Mode Global Styling Overrides */
+html.dark {
+  color-scheme: dark;
+  background-color: #090d16;
+  color: #f1f5f9;
+}
+
+html.dark body {
+  background-color: #090d16 !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #0f172a !important;
+}
+
+html.dark .bg-white {
+  background-color: #111827 !important;
+  color: #f3f4f6;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: #334155 !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: #1f2937 !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark header {
+  background-color: #0f172a !important;
+  border-color: #1e293b !important;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+html.dark select,
+html.dark textarea {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+html.dark table th {
+  background-color: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+html.dark tr.hover\:bg-slate-50:hover,
+html.dark tr.hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #1e293b !important;
+}
+
+@layer utilities {
+
+  /* Print Media Query Rules for High-Precision A4 Formatting */
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    *, *::before, *::after {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    /* Force absolute pure white background & crisp dark text during printing, overriding Night Shift / Dark Mode */
+    html,
+    html.dark,
+    body,
+    html.dark body,
+    #root,
+    html.dark #root {
+      width: 210mm !important;
+      height: 297mm !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+    }
+
+    /* Override dark mode background utility classes during print */
+    html.dark .bg-white,
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-100,
+    html.dark .bg-slate-800,
+    html.dark .bg-slate-900,
+    html.dark .bg-slate-950,
+    html.dark .print-a4-sheet,
+    html.dark .print-modal-box,
+    html.dark .print-modal-backdrop,
+    html.dark #printable-letterhead-content {
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      color: #000000 !important;
+    }
+
+    /* Hide non-printable app chrome */
+    header,
+    footer,
+    nav,
+    aside,
+    .no-print,
+    .no-print *,
+    .Toastify,
+    .toast-container {
+      display: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Hide screen elements outside print modal */
+    body * {
+      visibility: hidden !important;
+    }
+
+    /* Make print modal and letterhead sheet elements strictly visible */
+    .print-modal-backdrop,
+    .print-modal-backdrop *,
+    .print-modal-box,
+    .print-modal-box *,
+    #printable-letterhead-content,
+    #printable-letterhead-content *,
+    .print-a4-sheet,
+    .print-a4-sheet * {
+      visibility: visible !important;
+    }
+
+    /* Position Print Modal Backdrop to cleanly cover A4 output */
+    .print-modal-backdrop {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      max-width: 210mm !important;
+      max-height: 297mm !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+      z-index: 999999 !important;
+      display: block !important;
+      box-shadow: none !important;
+      border: none !important;
+    }
+
+    .print-modal-box {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      max-width: 210mm !important;
+      max-height: 297mm !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      box-shadow: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      display: block !important;
+    }
+
+    #printable-letterhead-content {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      max-width: 210mm !important;
+      max-height: 297mm !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: flex !important;
+      justify-content: center !important;
+      align-items: flex-start !important;
+    }
+
+    .print-a4-sheet {
+      width: 210mm !important;
+      max-width: 210mm !important;
+      height: 297mm !important;
+      max-height: 297mm !important;
+      min-height: 297mm !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      box-shadow: none !important;
+      border: none !important;
+      padding: 6mm 8mm !important;
+      margin: 0 auto !important;
+      border-radius: 0 !important;
+      box-sizing: border-box !important;
+      page-break-after: avoid !important;
+      page-break-inside: avoid !important;
+      overflow: hidden !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+    }
+
+    .print-watermark {
+      opacity: 0.06 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+}

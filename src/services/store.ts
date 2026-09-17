@@ -1,0 +1,1930 @@
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db } from './firebase';
+import {
+  savePatientToSupabase,
+  saveTokenToSupabase,
+  saveBillToSupabase,
+  savePrescriptionToSupabase,
+  saveLabOrderToSupabase,
+  saveMedicineToSupabase,
+  saveStaffToSupabase,
+  saveAttendanceToSupabase,
+  saveHomeNursingToSupabase,
+  saveSavedDocumentToSupabase,
+  saveSettingsToSupabase,
+  syncAllStoreDataToSupabase,
+} from './supabase';
+import {
+  Patient,
+  Token,
+  Prescription,
+  LabTestOrder,
+  StaffAttendance,
+  HomeNursingBooking,
+  ToastNotification,
+  StaffUser,
+  HospitalSettings,
+  MedicineStock,
+  SavedDocument,
+  PatientBill,
+  BillItem,
+  ActivityLog,
+} from '../types';
+import { numberToWordsPKR } from './billingUtils';
+
+export const INITIAL_BILLS: PatientBill[] = [
+  {
+    id: 'BILL-1000',
+    billNumber: 'AHC-2026-07120',
+    invoiceNo: 'AHC-2026-07120',
+    receiptNo: 'RCP-2026-07120',
+    mrNumber: 'MR-000678',
+    patientId: 'PAT-1000',
+    patientName: 'QASIM',
+    fatherName: 'Ahmed Hammad',
+    patientPhone: '—',
+    patientAge: '—',
+    patientGender: '—',
+    date: '2026-08-26',
+    serviceName: 'SpeeCh Therapy Sessions',
+    servicePeriod: '12 Days',
+    serviceDescription: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
+    items: [
+      { id: '1', description: 'SpeeCh Therapy Sessions', category: 'Procedure', unitPrice: 1500, quantity: 12, total: 18000 },
+    ],
+    subtotal: 18000,
+    discount: 0,
+    tax: 0,
+    grandTotal: 18000,
+    amountPaid: 18000,
+    balanceDue: 0,
+    paymentMode: 'Cash',
+    paymentStatus: 'Paid',
+    generatedBy: 'Gulab Khan',
+    notes: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
+    amountInWords: 'Eighteen Thousand Only',
+    createdAt: '2026-08-26T09:30:00.000Z',
+  },
+  {
+    id: 'BILL-1001',
+    billNumber: 'AHC-2026-08921',
+    invoiceNo: 'AHC-2026-08921',
+    receiptNo: 'RCP-2026-08921',
+    mrNumber: 'MR-001001',
+    patientId: 'PAT-1001',
+    patientName: 'Muhammad Ali',
+    fatherName: 'Tariq Ali',
+    patientPhone: '03001234567',
+    patientAge: 34,
+    patientGender: 'Male',
+    doctorName: 'Dr. Farrukh',
+    department: 'Pediatrics',
+    date: new Date().toISOString().split('T')[0],
+    items: [
+      { id: '1', description: 'OPD Doctor Consultation Fee', category: 'Consultation', unitPrice: 2000, quantity: 1, total: 2000 },
+      { id: '2', description: 'Complete Blood Count (CBC)', category: 'Lab Test', unitPrice: 850, quantity: 1, total: 850 },
+    ],
+    subtotal: 2850,
+    discount: 150,
+    tax: 0,
+    grandTotal: 2700,
+    amountPaid: 2700,
+    balanceDue: 0,
+    paymentMode: 'Cash',
+    paymentStatus: 'Paid',
+    generatedBy: 'Gulab Khan',
+    notes: 'Paid in full at reception counter.',
+    amountInWords: 'Two Thousand Seven Hundred Only',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'BILL-1002',
+    billNumber: 'AHC-2026-08922',
+    invoiceNo: 'AHC-2026-08922',
+    receiptNo: 'RCP-2026-08922',
+    mrNumber: 'MR-001002',
+    patientId: 'PAT-1002',
+    patientName: 'Ayesha Bibi',
+    fatherName: 'Muhammad Aslam',
+    patientPhone: '03219876543',
+    patientAge: 8,
+    patientGender: 'Female',
+    doctorName: 'Dr. Umair',
+    department: 'ENT',
+    date: new Date().toISOString().split('T')[0],
+    items: [
+      { id: '1', description: 'ENT Specialist Consultation Fee', category: 'Consultation', unitPrice: 2000, quantity: 1, total: 2000 },
+      { id: '2', description: 'Ear Examination & Cleaning', category: 'Procedure', unitPrice: 1500, quantity: 1, total: 1500 },
+      { id: '3', description: 'Augmentin 375mg Syrup', category: 'Pharmacy', unitPrice: 450, quantity: 1, total: 450 },
+    ],
+    subtotal: 3950,
+    discount: 200,
+    tax: 0,
+    grandTotal: 3750,
+    amountPaid: 3750,
+    balanceDue: 0,
+    paymentMode: 'Card',
+    paymentStatus: 'Paid',
+    generatedBy: 'Hassan',
+    notes: 'Credit Card payment processed.',
+    amountInWords: 'Three Thousand Seven Hundred Fifty Only',
+    createdAt: new Date().toISOString(),
+  },
+];
+
+// Pre-configured Staff as explicitly requested by user
+export const INITIAL_STAFF: StaffUser[] = [
+  {
+    id: 'STF-001',
+    name: 'Gulab Khan',
+    role: 'admin',
+    username: 'gulab',
+    password: '1313',
+    department: 'Super Admin',
+    isReceptionistAndAdmin: true,
+    phone: '+92 300 1112233',
+  },
+  {
+    id: 'STF-002',
+    name: 'Hassan',
+    role: 'admin',
+    username: 'hassan',
+    password: '1122',
+    department: 'Hospital Admin',
+    isReceptionistAndAdmin: true,
+    phone: '+92 301 4445566',
+  },
+  {
+    id: 'STF-003',
+    name: 'Awais',
+    role: 'admin',
+    username: 'awais',
+    password: '1472',
+    department: 'Super Admin',
+    phone: '+92 302 7778899',
+  },
+  {
+    id: 'STF-004',
+    name: 'Dr. Farrukh',
+    role: 'doctor',
+    username: 'dr.farrukh',
+    password: '1991',
+    department: 'Pediatrics',
+    specialty: 'Child Specialist',
+    phone: '+92 303 9991122',
+  },
+  {
+    id: 'STF-005',
+    name: 'Dr. Umair',
+    role: 'doctor',
+    username: 'dr.umair',
+    password: '4746',
+    department: 'ENT',
+    specialty: 'ENT Specialist',
+    phone: '+92 304 3332211',
+  },
+  {
+    id: 'STF-006',
+    name: 'Tariq Mehmood',
+    role: 'lab',
+    username: 'lab.tech',
+    password: 'lab123',
+    department: 'Pathology Lab',
+    specialty: 'Senior Lab Technician',
+    phone: '+92 305 6667788',
+  },
+  {
+    id: 'STF-007',
+    name: 'Saima Bano',
+    role: 'pharmacy',
+    username: 'pharmacy',
+    password: 'pharma123',
+    department: 'Central Pharmacy',
+    specialty: 'Chief Pharmacist',
+    phone: '+92 306 8889900',
+  },
+];
+
+export const INITIAL_HOSPITAL_SETTINGS: HospitalSettings = {
+  hospitalName: 'AHC Cloud Medical & Healthcare Complex',
+  tagline: 'Excellence in Medical & Dental Care',
+  address: 'Main Boulevard, Gulberg III, Lahore, Pakistan',
+  phone: '+92 42 35789000 / +92 300 1234567',
+  email: 'info@ahccloud.com',
+  emergencyContact: '1122 / +92 42 35789001',
+  defaultConsultationFee: 2000,
+};
+
+export const INITIAL_PATIENTS: Patient[] = [
+  {
+    id: 'PAT-1000',
+    mrNumber: 'MR-000678',
+    name: 'QASIM',
+    fatherName: 'Ahmed Hammad',
+    phone: '0304-4441447',
+    cnic: '35201-4441447-1',
+    age: '—',
+    dob: '2020-01-01',
+    gender: 'Male',
+    bloodGroup: 'B+',
+    allergies: 'None',
+    medicalConditions: 'Speech & Communication Development',
+    pin: '7120',
+    registeredAt: '2026-08-26T08:00:00.000Z',
+    registeredBy: 'Gulab Khan',
+  },
+  {
+    id: 'PAT-1001',
+    mrNumber: 'MR-001001',
+    name: 'Muhammad Ali',
+    fatherName: 'Tariq Ali',
+    phone: '03001234567',
+    cnic: '35202-1234567-1',
+    age: '34',
+    dob: '1992-05-14',
+    gender: 'Male',
+    bloodGroup: 'O+',
+    allergies: 'Penicillin Allergy',
+    medicalConditions: 'Mild Hypertension',
+    pin: '1234',
+    registeredAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    registeredBy: 'Gulab Khan',
+  },
+  {
+    id: 'PAT-1002',
+    name: 'Ayesha Bibi',
+    phone: '03219876543',
+    cnic: '35201-9876543-2',
+    age: '8',
+    dob: '2018-09-20',
+    gender: 'Female',
+    bloodGroup: 'A+',
+    allergies: 'None',
+    medicalConditions: 'Recurrent Seasonal Allergy / Asthma',
+    pin: '5678',
+    registeredAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    registeredBy: 'Hassan',
+  },
+  {
+    id: 'PAT-1003',
+    name: 'Zaid Ahmed',
+    phone: '03335551212',
+    cnic: '35202-5551212-3',
+    age: '38',
+    dob: '1988-11-03',
+    gender: 'Male',
+    bloodGroup: 'B+',
+    allergies: 'Dust, Sulfa Drugs',
+    medicalConditions: 'Chronic Sore Throat',
+    pin: '1122',
+    registeredAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    registeredBy: 'Gulab Khan',
+  },
+];
+
+export const INITIAL_TOKENS: Token[] = [
+  {
+    id: 'TKN-8901',
+    tokenNumber: 'T-101',
+    patientId: 'PAT-1001',
+    patientName: 'Muhammad Ali',
+    patientPhone: '03001234567',
+    doctorId: 'STF-004',
+    doctorName: 'Dr. Farrukh',
+    department: 'Pediatrics',
+    roomNo: 'Room 102',
+    queueStatus: 'in_consultation',
+    consultationFee: 2000,
+    discount: 200,
+    netFee: 1800,
+    isPaid: true,
+    qrCodeData: 'AHC-TKN-8901-PAT-1001',
+    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+  },
+  {
+    id: 'TKN-8902',
+    tokenNumber: 'T-102',
+    patientId: 'PAT-1002',
+    patientName: 'Ayesha Bibi',
+    patientPhone: '03219876543',
+    doctorId: 'STF-004',
+    doctorName: 'Dr. Farrukh',
+    department: 'Pediatrics',
+    roomNo: 'Room 102',
+    queueStatus: 'waiting',
+    consultationFee: 2000,
+    discount: 0,
+    netFee: 2000,
+    isPaid: true,
+    qrCodeData: 'AHC-TKN-8902-PAT-1002',
+    createdAt: new Date(Date.now() - 3600000 * 1).toISOString(),
+  },
+  {
+    id: 'TKN-8903',
+    tokenNumber: 'T-201',
+    patientId: 'PAT-1003',
+    patientName: 'Zaid Ahmed',
+    patientPhone: '03335551212',
+    doctorId: 'STF-005',
+    doctorName: 'Dr. Umair',
+    department: 'ENT',
+    roomNo: 'Room 105',
+    queueStatus: 'waiting',
+    consultationFee: 2200,
+    discount: 0,
+    netFee: 2200,
+    isPaid: true,
+    qrCodeData: 'AHC-TKN-8903-PAT-1003',
+    createdAt: new Date(Date.now() - 1800000).toISOString(),
+  },
+];
+
+export const INITIAL_PRESCRIPTIONS: Prescription[] = [
+  {
+    id: 'RX-2026-001',
+    tokenId: 'TKN-8890',
+    patientId: 'PAT-1001',
+    patientName: 'Muhammad Ali',
+    doctorId: 'STF-004',
+    doctorName: 'Dr. Farrukh',
+    doctorSpecialty: 'Child Specialist',
+    date: new Date(Date.now() - 86400000 * 2).toLocaleDateString('en-CA'),
+    chiefComplaints: 'High grade fever (102°F) for 2 days, dry cough',
+    diagnosis: 'Acute Upper Respiratory Tract Infection',
+    vitals: { bp: '120/80', pulse: 92, temp: 101.8, weight: 65, spo2: 98 },
+    medicines: [
+      {
+        id: 'MED-1',
+        name: 'Tab. Paracetamol 500mg',
+        dosage: '1 tablet',
+        frequency: '1-1-1 (Every 8 hours)',
+        duration: '5 Days',
+        instructions: 'Take after food',
+        dispensed: true,
+      },
+      {
+        id: 'MED-2',
+        name: 'Syr. Amoxicillin 250mg/5ml',
+        dosage: '10 ml',
+        frequency: '1-0-1 (Morning & Night)',
+        duration: '7 Days',
+        instructions: 'Shake well before use',
+        dispensed: true,
+      },
+    ],
+    specialInstructions: 'Drink plenty of warm fluids, steam inhalation twice daily.',
+    followUpDate: new Date(Date.now() + 86400000 * 5).toLocaleDateString('en-CA'),
+    labOrders: ['Complete Blood Count (CBC)', 'Serum CRP'],
+    status: 'dispensed',
+  },
+];
+
+export const INITIAL_LAB_ORDERS: LabTestOrder[] = [
+  {
+    id: 'LAB-7001',
+    prescriptionId: 'RX-2026-001',
+    patientId: 'PAT-1001',
+    patientName: 'Muhammad Ali',
+    doctorName: 'Dr. Farrukh',
+    testName: 'Complete Blood Count (CBC)',
+    category: 'Hematology',
+    orderedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    status: 'completed',
+    resultSummary: 'Mild Leukocytosis noted. Hemoglobin within normal limits.',
+    technicianName: 'Tariq Mehmood',
+    completedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    detailedResults: [
+      { parameter: 'Hemoglobin (Hb)', value: '14.2', unit: 'g/dL', referenceRange: '13.5 - 17.5', status: 'normal' },
+      { parameter: 'TLC (WBC)', value: '12,400', unit: '/cmm', referenceRange: '4,000 - 11,000', status: 'abnormal' },
+      { parameter: 'Platelet Count', value: '280,000', unit: '/cmm', referenceRange: '150,000 - 450,000', status: 'normal' },
+      { parameter: 'Neutrophils', value: '78', unit: '%', referenceRange: '40 - 75', status: 'abnormal' },
+    ],
+  },
+  {
+    id: 'LAB-7002',
+    prescriptionId: 'RX-2026-001',
+    patientId: 'PAT-1001',
+    patientName: 'Muhammad Ali',
+    doctorName: 'Dr. Farrukh',
+    testName: 'Serum CRP (C-Reactive Protein)',
+    category: 'Serology',
+    orderedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    status: 'completed',
+    resultSummary: 'Slightly elevated CRP indicative of inflammation.',
+    technicianName: 'Tariq Mehmood',
+    completedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    detailedResults: [
+      { parameter: 'CRP Level', value: '18.5', unit: 'mg/L', referenceRange: '< 6.0', status: 'abnormal' },
+    ],
+  },
+];
+
+export const INITIAL_ATTENDANCE: StaffAttendance[] = [
+  {
+    id: 'ATT-101',
+    staffId: 'STF-001',
+    staffName: 'Gulab Khan',
+    role: 'receptionist',
+    date: new Date().toISOString().split('T')[0],
+    clockInTime: '08:00 AM',
+    status: 'clocked_in',
+  },
+  {
+    id: 'ATT-102',
+    staffId: 'STF-004',
+    staffName: 'Dr. Farrukh',
+    role: 'doctor',
+    date: new Date().toISOString().split('T')[0],
+    clockInTime: '09:15 AM',
+    status: 'clocked_in',
+  },
+];
+
+export const INITIAL_HOME_NURSING: HomeNursingBooking[] = [
+  {
+    id: 'HNR-301',
+    patientName: 'Khadija Begum',
+    phone: '03009988776',
+    address: 'House #45, Block C, Model Town, Lahore',
+    serviceType: 'Elderly Care & Daily BP Monitoring',
+    preferredDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    preferredTime: '10:00 AM',
+    status: 'pending',
+    fee: 3500,
+    notes: 'Requires insulin injection assistance twice daily.',
+    createdAt: new Date().toISOString(),
+  },
+];
+
+export const INITIAL_MEDICINES: MedicineStock[] = [
+  {
+    id: 'MED-101',
+    sNo: 1,
+    name: 'Tab. C-Kast 10mg',
+    salt: '(Montelukast Sodium BP)',
+    quantity: 161,
+    remarks: 'Available',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-101',
+    issueDate: '2026-07-01',
+    expiryDate: '2028-06-30',
+    unitPrice: 35,
+  },
+  {
+    id: 'MED-102',
+    sNo: 2,
+    name: 'Cap. Amoximed 500mg',
+    salt: '(Amoxycillin 500mg)',
+    quantity: 100,
+    remarks: 'Antibiotic',
+    category: 'Capsule',
+    batchNo: 'BCH-2026-102',
+    issueDate: '2026-07-01',
+    expiryDate: '2028-05-15',
+    unitPrice: 20,
+  },
+  {
+    id: 'MED-103',
+    sNo: 3,
+    name: 'Tab. Levcar 500mg',
+    salt: '(Levofloxacin USP)',
+    quantity: 10,
+    remarks: 'Low Stock Alert',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-103',
+    issueDate: '2026-07-05',
+    expiryDate: '2026-08-20', // Expiring soon in ~26 days
+    unitPrice: 45,
+  },
+  {
+    id: 'MED-104',
+    sNo: 4,
+    name: 'Tab. Levcar 250mg',
+    salt: '(Levofloxacin USP)',
+    quantity: 10,
+    remarks: 'Low Stock Alert',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-104',
+    issueDate: '2026-07-05',
+    expiryDate: '2026-07-15', // Already Expired
+    unitPrice: 30,
+  },
+  {
+    id: 'MED-105',
+    sNo: 5,
+    name: 'Tab. Jexin 500mg',
+    salt: '(Ciprofloxacin USP)',
+    quantity: 10,
+    remarks: 'Antibiotic',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-105',
+    issueDate: '2026-07-10',
+    expiryDate: '2028-03-31',
+    unitPrice: 40,
+  },
+  {
+    id: 'MED-106',
+    sNo: 6,
+    name: 'Tab. Jexin 250mg',
+    salt: '(Ciprofloxacin USP)',
+    quantity: 10,
+    remarks: 'Antibiotic',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-106',
+    issueDate: '2026-07-10',
+    expiryDate: '2028-03-31',
+    unitPrice: 25,
+  },
+  {
+    id: 'MED-107',
+    sNo: 7,
+    name: 'Cap. Idexime 400mg',
+    salt: '(Cefixime Trihydrate )USP',
+    quantity: 25,
+    remarks: 'Broad Spectrum',
+    category: 'Capsule',
+    batchNo: 'BCH-2026-107',
+    issueDate: '2026-07-12',
+    expiryDate: '2028-01-20',
+    unitPrice: 85,
+  },
+  {
+    id: 'MED-108',
+    sNo: 8,
+    name: 'Tab, Puldol SR 100mg',
+    salt: '(Dicloran Sodium)',
+    quantity: 150,
+    remarks: 'Pain Relief',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-108',
+    issueDate: '2026-07-15',
+    expiryDate: '2028-09-30',
+    unitPrice: 15,
+  },
+  {
+    id: 'MED-109',
+    sNo: 9,
+    name: 'Tab. Tramadol-P325/37.5mg',
+    salt: '(Paracetamol + Tramadol HCl) USP',
+    quantity: 50,
+    remarks: 'Analgesic',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-109',
+    issueDate: '2026-07-15',
+    expiryDate: '2028-04-30',
+    unitPrice: 50,
+  },
+  {
+    id: 'MED-110',
+    sNo: 10,
+    name: 'Tab. Paracetamol 500mg',
+    salt: '(Paracetamol)',
+    quantity: 200,
+    remarks: 'Fever & Pain',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-110',
+    issueDate: '2026-07-18',
+    expiryDate: '2029-01-31',
+    unitPrice: 5,
+  },
+  {
+    id: 'MED-111',
+    sNo: 11,
+    name: 'Cap. Healer 20mg',
+    salt: '(Omeprazole)',
+    quantity: 200,
+    remarks: 'Anti-Ulcer / PPI',
+    category: 'Capsule',
+    batchNo: 'BCH-2026-111',
+    issueDate: '2026-07-20',
+    expiryDate: '2028-08-31',
+    unitPrice: 18,
+  },
+  {
+    id: 'MED-112',
+    sNo: 12,
+    name: 'Tab. Instazin 10mg',
+    salt: '(Cetirizine Dihydrochloride)',
+    quantity: 100,
+    remarks: 'Anti-Allergy',
+    category: 'Tablet',
+    batchNo: 'BCH-2026-112',
+    issueDate: '2026-07-20',
+    expiryDate: '2028-11-30',
+    unitPrice: 12,
+  },
+  {
+    id: 'MED-113',
+    sNo: 13,
+    name: 'Syp. Blesso CID',
+    salt: '(Fast Acting Anti-Acid GEL)',
+    quantity: 1,
+    remarks: 'Reorder Urgently',
+    category: 'Syrup',
+    batchNo: 'BCH-2026-113',
+    issueDate: '2026-07-22',
+    expiryDate: '2027-05-30',
+    unitPrice: 180,
+  },
+];
+
+export const INITIAL_SAVED_DOCUMENTS: SavedDocument[] = [
+  {
+    id: 'DOC-1001',
+    title: 'OPD Token Slip - Muhammad Ali (#101)',
+    category: 'OPD Slip',
+    patientName: 'Muhammad Ali',
+    doctorName: 'Dr. Shahzad Ahmad (General Physician)',
+    date: '2026-07-24 10:15 AM',
+    savedBy: 'Gulab Khan',
+    fileSize: '142 KB',
+    summaryText: 'OPD Ticket #101 issued for Dr. Shahzad Ahmad. Fee paid: Rs. 1,000.',
+    contentHtml: `<div style="padding: 20px; font-family: sans-serif;">
+      <h2>AL-SHAAFI HEALTHCARE - OPD TOKEN SLIP</h2>
+      <p><strong>Token #:</strong> 101</p>
+      <p><strong>Patient Name:</strong> Muhammad Ali (MRN: MRN-2026-1001)</p>
+      <p><strong>Consultant Doctor:</strong> Dr. Shahzad Ahmad</p>
+      <p><strong>Fee Status:</strong> Paid (Rs. 1,000)</p>
+      <p><strong>Date & Time:</strong> 2026-07-24 10:15 AM</p>
+      <p><strong>Issued By:</strong> Gulab Khan (Receptionist)</p>
+    </div>`,
+  },
+  {
+    id: 'DOC-1002',
+    title: 'Prescription - Tab. C-Kast & Syp. Blesso',
+    category: 'Prescription',
+    patientName: 'Muhammad Ali',
+    doctorName: 'Dr. Shahzad Ahmad',
+    date: '2026-07-24 10:45 AM',
+    savedBy: 'Dr. Shahzad Ahmad',
+    fileSize: '210 KB',
+    summaryText: 'Prescription issued with Tab. C-Kast 10mg & Cap. Amoximed 500mg for 5 days.',
+    contentHtml: `<div style="padding: 20px; font-family: sans-serif;">
+      <h2>AL-SHAAFI HEALTHCARE - MEDICAL PRESCRIPTION</h2>
+      <p><strong>Patient:</strong> Muhammad Ali (Age: 38, Gender: Male)</p>
+      <p><strong>Diagnosis:</strong> Acute Respiratory Tract Infection</p>
+      <hr/>
+      <h3>Prescribed Medicines:</h3>
+      <ul>
+        <li><strong>Tab. C-Kast 10mg</strong> - 1 tab at bedtime (5 days)</li>
+        <li><strong>Cap. Amoximed 500mg</strong> - 1 cap twice daily after meal (5 days)</li>
+      </ul>
+      <p><strong>Doctor:</strong> Dr. Shahzad Ahmad (PMDC Reg: #48291-P)</p>
+    </div>`,
+  },
+  {
+    id: 'DOC-1003',
+    title: 'Available Medicine Stock Sheet (Official)',
+    category: 'Pharmacy Stock',
+    date: '2026-07-24 02:00 PM',
+    savedBy: 'System / Pharmacy Portal',
+    fileSize: '320 KB',
+    summaryText: 'Official list of 13 available medicines in Central Pharmacy inventory.',
+    contentHtml: `<div style="padding: 20px; font-family: sans-serif;">
+      <h2>AHC CLOUD MEDICAL COMPLEX - AVAILABLE MEDICINE STOCK LIST</h2>
+      <p><strong>Date:</strong> 2026-07-24</p>
+      <p>Total Items: 13 | Active Inventory Status: Normal</p>
+    </div>`,
+  },
+];
+
+/**
+ * Recursively removes `undefined` properties and replaces undefined array items with null
+ * so that Firestore's setDoc never throws "Unsupported field value: undefined".
+ */
+export function sanitizeForFirestore<T = any>(obj: T): T {
+  if (obj === undefined) return null as any;
+  if (obj === null) return null as any;
+  if (typeof obj !== 'object') return obj;
+
+  if (Array.isArray(obj)) {
+    return obj.map((item) => sanitizeForFirestore(item)) as any;
+  }
+
+  const clean: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      clean[key] = sanitizeForFirestore(value);
+    }
+  }
+  return clean as any;
+}
+
+class StoreService {
+  private listeners: Array<() => void> = [];
+  private isNotifying = false;
+  private hasPendingNotify = false;
+  private lastSyncedJson: Record<string, string> = {};
+
+  constructor() {
+    this.initLocalStorage();
+    this.initFirestoreSync();
+  }
+
+  private initFirestoreSync() {
+    if (typeof localStorage === 'undefined' || typeof window === 'undefined') return;
+    const syncKeys = [
+      { key: 'staff', lsKey: 'ahc_staff', initial: INITIAL_STAFF },
+      { key: 'patients', lsKey: 'ahc_patients', initial: INITIAL_PATIENTS },
+      { key: 'tokens', lsKey: 'ahc_tokens', initial: INITIAL_TOKENS },
+      { key: 'prescriptions', lsKey: 'ahc_prescriptions', initial: INITIAL_PRESCRIPTIONS },
+      { key: 'lab_orders', lsKey: 'ahc_lab_orders', initial: INITIAL_LAB_ORDERS },
+      { key: 'attendance', lsKey: 'ahc_attendance', initial: INITIAL_ATTENDANCE },
+      { key: 'home_nursing', lsKey: 'ahc_home_nursing', initial: INITIAL_HOME_NURSING },
+      { key: 'toasts', lsKey: 'ahc_toasts', initial: [] },
+      { key: 'settings', lsKey: 'ahc_settings', initial: INITIAL_HOSPITAL_SETTINGS },
+      { key: 'medicines', lsKey: 'ahc_medicines', initial: INITIAL_MEDICINES },
+      { key: 'saved_documents', lsKey: 'ahc_saved_documents', initial: INITIAL_SAVED_DOCUMENTS },
+      { key: 'bills', lsKey: 'ahc_bills', initial: INITIAL_BILLS },
+      { key: 'activities', lsKey: 'ahc_activities', initial: [] },
+    ];
+
+    syncKeys.forEach(({ key, lsKey, initial }) => {
+      try {
+        const docRef = doc(db, 'hospital_store', key);
+        onSnapshot(
+          docRef,
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const remoteData = snapshot.data();
+              if (remoteData && remoteData.data !== undefined) {
+                const remoteJson = JSON.stringify(remoteData.data);
+                const localJson = localStorage.getItem(lsKey);
+                if (remoteJson !== localJson && remoteJson !== this.lastSyncedJson[key]) {
+                  this.lastSyncedJson[key] = remoteJson;
+                  localStorage.setItem(lsKey, remoteJson);
+                  this.notify();
+                }
+              }
+            } else {
+              const currentLocal = localStorage.getItem(lsKey);
+              const valToSeed = currentLocal ? JSON.parse(currentLocal) : initial;
+              setDoc(docRef, {
+                data: sanitizeForFirestore(valToSeed),
+                updatedAt: new Date().toISOString(),
+              }).catch(() => {});
+            }
+          },
+          (err) => {
+            console.warn(`Firestore sync listener notice for ${key}:`, err);
+          }
+        );
+      } catch (err) {
+        console.error(`Firestore listener error for ${key}:`, err);
+      }
+    });
+  }
+
+  private syncToFirestore(docKey: string, data: any) {
+    const sanitized = sanitizeForFirestore(data);
+    const jsonStr = JSON.stringify(sanitized);
+    this.lastSyncedJson[docKey] = jsonStr;
+    try {
+      const docRef = doc(db, 'hospital_store', docKey);
+      setDoc(docRef, {
+        data: sanitized,
+        updatedAt: new Date().toISOString(),
+      }).catch((err) => {
+        console.error(`Failed to push ${docKey} to Firestore:`, err);
+      });
+    } catch (err) {
+      console.error(`Error in syncToFirestore for ${docKey}:`, err);
+    }
+  }
+
+  private initLocalStorage() {
+    if (typeof localStorage === 'undefined') return;
+
+    const currentStaffStr = localStorage.getItem('ahc_staff');
+    if (!currentStaffStr) {
+      localStorage.setItem('ahc_staff', JSON.stringify(INITIAL_STAFF));
+    } else {
+      try {
+        const currentStaff: StaffUser[] = JSON.parse(currentStaffStr);
+        let updated = false;
+        const patched = currentStaff.map((s) => {
+          if (s.name.toLowerCase().includes('gulab') || s.username === 'gulab') {
+            if (s.role !== 'admin' || s.department !== 'Super Admin') {
+              updated = true;
+              return { ...s, role: 'admin' as const, department: 'Super Admin', isReceptionistAndAdmin: true };
+            }
+          }
+          if (s.name.toLowerCase().includes('hassan') || s.username === 'hassan') {
+            if (s.role !== 'admin' || s.department !== 'Hospital Admin') {
+              updated = true;
+              return { ...s, role: 'admin' as const, department: 'Hospital Admin', isReceptionistAndAdmin: true };
+            }
+          }
+          return s;
+        });
+        if (updated) {
+          localStorage.setItem('ahc_staff', JSON.stringify(patched));
+        }
+      } catch (e) {
+        localStorage.setItem('ahc_staff', JSON.stringify(INITIAL_STAFF));
+      }
+    }
+    if (!localStorage.getItem('ahc_patients')) {
+      localStorage.setItem('ahc_patients', JSON.stringify(INITIAL_PATIENTS));
+    }
+    if (!localStorage.getItem('ahc_tokens')) {
+      localStorage.setItem('ahc_tokens', JSON.stringify(INITIAL_TOKENS));
+    }
+    if (!localStorage.getItem('ahc_prescriptions')) {
+      localStorage.setItem('ahc_prescriptions', JSON.stringify(INITIAL_PRESCRIPTIONS));
+    }
+    if (!localStorage.getItem('ahc_lab_orders')) {
+      localStorage.setItem('ahc_lab_orders', JSON.stringify(INITIAL_LAB_ORDERS));
+    }
+    if (!localStorage.getItem('ahc_attendance')) {
+      localStorage.setItem('ahc_attendance', JSON.stringify(INITIAL_ATTENDANCE));
+    }
+    if (!localStorage.getItem('ahc_home_nursing')) {
+      localStorage.setItem('ahc_home_nursing', JSON.stringify(INITIAL_HOME_NURSING));
+    }
+    if (!localStorage.getItem('ahc_toasts')) {
+      localStorage.setItem('ahc_toasts', JSON.stringify([]));
+    }
+    if (!localStorage.getItem('ahc_settings')) {
+      localStorage.setItem('ahc_settings', JSON.stringify(INITIAL_HOSPITAL_SETTINGS));
+    }
+    if (!localStorage.getItem('ahc_medicines')) {
+      localStorage.setItem('ahc_medicines', JSON.stringify(INITIAL_MEDICINES));
+    }
+    if (!localStorage.getItem('ahc_saved_documents')) {
+      localStorage.setItem('ahc_saved_documents', JSON.stringify(INITIAL_SAVED_DOCUMENTS));
+    }
+    if (!localStorage.getItem('ahc_bills')) {
+      localStorage.setItem('ahc_bills', JSON.stringify(INITIAL_BILLS));
+    }
+
+    // Auto-sync initial/local data to Supabase in the background
+    this.autoSyncToSupabase();
+  }
+
+  private autoSyncToSupabase() {
+    try {
+      if (typeof window === 'undefined') return;
+      const syncedKey = 'ahc_supabase_seeded_v1';
+      if (localStorage.getItem(syncedKey)) return;
+
+      setTimeout(async () => {
+        try {
+          const data = {
+            patients: this.getPatients(),
+            tokens: this.getTokens(),
+            bills: this.getBills(),
+            prescriptions: this.getPrescriptions(),
+            labOrders: this.getLabOrders(),
+            medicines: this.getMedicines(),
+            staff: this.getStaff(),
+            attendance: this.getAttendance(),
+            homeNursing: this.getHomeNursing(),
+            savedDocuments: this.getSavedDocuments(),
+          };
+          const res = await syncAllStoreDataToSupabase(data);
+          if (res.success) {
+            localStorage.setItem(syncedKey, new Date().toISOString());
+            console.info('[Supabase] Initial background sync successful:', res.synced);
+          }
+        } catch (err) {
+          console.warn('[Supabase] Background sync failed:', err);
+        }
+      }, 1500);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  public subscribe(listener: () => void) {
+    this.listeners.push(listener);
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== listener);
+    };
+  }
+
+  private notify() {
+    if (this.isNotifying) {
+      this.hasPendingNotify = true;
+      return;
+    }
+    this.isNotifying = true;
+    try {
+      const currentListeners = [...this.listeners];
+      currentListeners.forEach((listener) => {
+        try {
+          listener();
+        } catch (err) {
+          console.error('Error in store listener:', err);
+        }
+      });
+      try {
+        if (typeof window !== 'undefined' && window.dispatchEvent) {
+          window.dispatchEvent(new Event('ahc_store_updated'));
+        }
+      } catch (err) {
+        // ignore dispatch error
+      }
+    } finally {
+      this.isNotifying = false;
+      if (this.hasPendingNotify) {
+        this.hasPendingNotify = false;
+        this.notify();
+      }
+    }
+  }
+
+  // --- Staff Management ---
+  public getStaff(): StaffUser[] {
+    return JSON.parse(localStorage.getItem('ahc_staff') || '[]');
+  }
+
+  public addStaff(staff: Omit<StaffUser, 'id'>): StaffUser {
+    const all = this.getStaff();
+    const newStaff: StaffUser = {
+      ...staff,
+      id: `STF-${String(all.length + 1).padStart(3, '0')}`,
+    };
+    all.push(newStaff);
+    localStorage.setItem('ahc_staff', JSON.stringify(all));
+    this.syncToFirestore('staff', all);
+    saveStaffToSupabase(newStaff).catch((err) => console.warn('[Supabase] Staff add sync notice:', err));
+    this.notify();
+    this.addToast('Staff Registered', `Added ${newStaff.name} as ${newStaff.role.toUpperCase()}`, 'info');
+    return newStaff;
+  }
+
+  public updateStaff(staff: StaffUser) {
+    const all = this.getStaff().map((s) => (s.id === staff.id ? staff : s));
+    localStorage.setItem('ahc_staff', JSON.stringify(all));
+    this.syncToFirestore('staff', all);
+    saveStaffToSupabase(staff).catch((err) => console.warn('[Supabase] Staff update sync notice:', err));
+    this.notify();
+  }
+
+  public deleteStaff(id: string) {
+    const all = this.getStaff().filter((s) => s.id !== id);
+    localStorage.setItem('ahc_staff', JSON.stringify(all));
+    this.syncToFirestore('staff', all);
+    this.notify();
+  }
+
+  // --- Patient Management ---
+  public getPatients(): Patient[] {
+    return JSON.parse(localStorage.getItem('ahc_patients') || '[]');
+  }
+
+  public registerPatient(patientData: Omit<Patient, 'id' | 'registeredAt'> & { registeredAt?: string }): Patient {
+    const all = this.getPatients();
+    const nextNum = 1001 + all.length;
+    let finalRegDate = new Date().toISOString();
+    if (patientData.registeredAt) {
+      try {
+        finalRegDate = patientData.registeredAt.includes('T')
+          ? patientData.registeredAt
+          : new Date(`${patientData.registeredAt}T12:00:00`).toISOString();
+      } catch {
+        finalRegDate = new Date().toISOString();
+      }
+    }
+    const newPatient: Patient = {
+      ...patientData,
+      id: `PAT-${nextNum}`,
+      registeredAt: finalRegDate,
+    };
+    all.unshift(newPatient);
+    localStorage.setItem('ahc_patients', JSON.stringify(all));
+    this.syncToFirestore('patients', all);
+    savePatientToSupabase(newPatient).catch((err) => console.warn('[Supabase] Patient register sync notice:', err));
+    this.notify();
+
+    this.addToast(
+      'New Patient Registered',
+      `${newPatient.name} (${newPatient.id}) registered successfully with Portal PIN: ${newPatient.pin}`,
+      'success',
+      'Reception'
+    );
+
+    this.logActivity({
+      category: 'patient',
+      title: `Patient Registered: ${newPatient.name}`,
+      description: `New patient record created for ${newPatient.name} (MR: ${newPatient.mrNumber || newPatient.id}, Phone: ${newPatient.phone})`,
+      actor: patientData.registeredBy || 'Reception Desk',
+      status: 'success',
+      metadata: { patientId: newPatient.id, patientName: newPatient.name },
+    });
+
+    return newPatient;
+  }
+
+  public updatePatient(patient: Patient) {
+    const all = this.getPatients().map((p) => (p.id === patient.id ? patient : p));
+    localStorage.setItem('ahc_patients', JSON.stringify(all));
+    this.syncToFirestore('patients', all);
+    savePatientToSupabase(patient).catch((err) => console.warn('[Supabase] Patient update sync notice:', err));
+    this.notify();
+    this.addToast('Patient Updated', `Updated details for ${patient.name} (${patient.id})`, 'info', 'Admin');
+  }
+
+  public deletePatient(id: string) {
+    const all = this.getPatients().filter((p) => p.id !== id);
+    localStorage.setItem('ahc_patients', JSON.stringify(all));
+    this.syncToFirestore('patients', all);
+    this.notify();
+    this.addToast('Patient Record Removed', `Deleted patient record ${id}`, 'warning', 'Admin');
+  }
+
+  // --- Tokens & Queue ---
+  public getTokens(): Token[] {
+    return JSON.parse(localStorage.getItem('ahc_tokens') || '[]');
+  }
+
+  public generateToken(tokenData: {
+    patientId: string;
+    patientName: string;
+    patientPhone: string;
+    doctorId: string;
+    doctorName: string;
+    department: string;
+    roomNo: string;
+    consultationFee: number;
+    discount: number;
+    notes?: string;
+  }): Token {
+    const allTokens = this.getTokens();
+    const todayTokens = allTokens.filter((t) =>
+      new Date(t.createdAt).toDateString() === new Date().toDateString()
+    );
+    const tokenNumVal = todayTokens.length + 101;
+    const tokenNumber = `T-${tokenNumVal}`;
+
+    const id = `TKN-${Math.floor(1000 + Math.random() * 9000)}`;
+    const netFee = Math.max(0, tokenData.consultationFee - tokenData.discount);
+
+    const newToken: Token = {
+      id,
+      tokenNumber,
+      patientId: tokenData.patientId,
+      patientName: tokenData.patientName,
+      patientPhone: tokenData.patientPhone,
+      doctorId: tokenData.doctorId,
+      doctorName: tokenData.doctorName,
+      department: tokenData.department,
+      roomNo: tokenData.roomNo,
+      queueStatus: 'waiting',
+      consultationFee: tokenData.consultationFee,
+      discount: tokenData.discount,
+      netFee,
+      isPaid: true,
+      qrCodeData: `AHC-${id}-${tokenData.patientId}`,
+      createdAt: new Date().toISOString(),
+      notes: tokenData.notes,
+    };
+
+    allTokens.unshift(newToken);
+    localStorage.setItem('ahc_tokens', JSON.stringify(allTokens));
+    this.syncToFirestore('tokens', allTokens);
+    saveTokenToSupabase(newToken).catch((err) => console.warn('[Supabase] Token sync notice:', err));
+    this.notify();
+
+    this.addToast(
+      'Token Generated',
+      `Token ${newToken.tokenNumber} issued to ${newToken.patientName} for ${newToken.doctorName}`,
+      'info',
+      newToken.department
+    );
+
+    this.logActivity({
+      category: 'booking',
+      title: `OPD Consultation Token: ${newToken.tokenNumber}`,
+      description: `Token ${newToken.tokenNumber} issued to ${newToken.patientName} (${newToken.patientPhone}) for ${newToken.doctorName} in ${newToken.department}. Fee: Rs. ${newToken.netFee}`,
+      actor: 'Receptionist Desk',
+      status: 'info',
+      metadata: { tokenId: newToken.id, tokenNumber: newToken.tokenNumber, patientName: newToken.patientName, doctorName: newToken.doctorName, fee: newToken.netFee },
+    });
+
+    return newToken;
+  }
+
+  public updateTokenStatus(tokenId: string, status: Token['queueStatus']) {
+    const all = this.getTokens().map((t) => (t.id === tokenId ? { ...t, queueStatus: status } : t));
+    localStorage.setItem('ahc_tokens', JSON.stringify(all));
+    this.syncToFirestore('tokens', all);
+    const updated = all.find((t) => t.id === tokenId);
+    if (updated) {
+      saveTokenToSupabase(updated).catch((err) => console.warn('[Supabase] Token status sync notice:', err));
+    }
+    this.notify();
+  }
+
+  public deleteToken(tokenId: string) {
+    const all = this.getTokens().filter((t) => t.id !== tokenId);
+    localStorage.setItem('ahc_tokens', JSON.stringify(all));
+    this.syncToFirestore('tokens', all);
+    this.notify();
+    this.addToast('Token Cancelled', `Deleted token ${tokenId}`, 'warning', 'Admin');
+  }
+
+  // --- Prescriptions ---
+  public getPrescriptions(): Prescription[] {
+    return JSON.parse(localStorage.getItem('ahc_prescriptions') || '[]');
+  }
+
+  public savePrescription(prescriptionData: Omit<Prescription, 'id' | 'status'>): Prescription {
+    const all = this.getPrescriptions();
+    const newRx: Prescription = {
+      ...prescriptionData,
+      id: `RX-2026-${String(all.length + 1).padStart(3, '0')}`,
+      status: 'approved',
+    };
+    all.unshift(newRx);
+    localStorage.setItem('ahc_prescriptions', JSON.stringify(all));
+    this.syncToFirestore('prescriptions', all);
+    savePrescriptionToSupabase(newRx).catch((err) => console.warn('[Supabase] Prescription sync notice:', err));
+
+    // Update token status to completed
+    if (prescriptionData.tokenId) {
+      this.updateTokenStatus(prescriptionData.tokenId, 'completed');
+    }
+
+    // Automatically create pending Lab Test Orders if doctor ordered lab tests
+    if (prescriptionData.labOrders && prescriptionData.labOrders.length > 0) {
+      prescriptionData.labOrders.forEach((testName) => {
+        this.createLabOrder({
+          prescriptionId: newRx.id,
+          patientId: newRx.patientId,
+          patientName: newRx.patientName,
+          doctorName: newRx.doctorName,
+          testName,
+          category: 'General Pathology',
+        });
+      });
+    }
+
+    this.notify();
+
+    this.addToast(
+      'New Prescription Created',
+      `${newRx.doctorName} prescribed medicines for ${newRx.patientName}`,
+      'success',
+      'Pharmacy & Doctor'
+    );
+
+    return newRx;
+  }
+
+  // --- Lab Orders ---
+  public getLabOrders(): LabTestOrder[] {
+    return JSON.parse(localStorage.getItem('ahc_lab_orders') || '[]');
+  }
+
+  public createLabOrder(orderData: Omit<LabTestOrder, 'id' | 'orderedAt' | 'status'>): LabTestOrder {
+    const all = this.getLabOrders();
+    const newOrder: LabTestOrder = {
+      ...orderData,
+      id: `LAB-${Math.floor(7000 + Math.random() * 1000)}`,
+      orderedAt: new Date().toISOString(),
+      status: 'pending',
+    };
+    all.unshift(newOrder);
+    localStorage.setItem('ahc_lab_orders', JSON.stringify(all));
+    this.syncToFirestore('lab_orders', all);
+    saveLabOrderToSupabase(newOrder).catch((err) => console.warn('[Supabase] Lab order sync notice:', err));
+    this.notify();
+    return newOrder;
+  }
+
+  public submitLabResult(
+    labOrderId: string,
+    resultSummary: string,
+    technicianName: string,
+    detailedResults: LabTestOrder['detailedResults']
+  ) {
+    const all = this.getLabOrders().map((order) => {
+      if (order.id === labOrderId) {
+        return {
+          ...order,
+          status: 'completed' as const,
+          resultSummary,
+          technicianName,
+          detailedResults,
+          completedAt: new Date().toISOString(),
+        };
+      }
+      return order;
+    });
+    localStorage.setItem('ahc_lab_orders', JSON.stringify(all));
+    this.syncToFirestore('lab_orders', all);
+    const updatedOrder = all.find((o) => o.id === labOrderId);
+    if (updatedOrder) {
+      saveLabOrderToSupabase(updatedOrder).catch((err) => console.warn('[Supabase] Lab result sync notice:', err));
+      this.addToast(
+        'Lab Result Ready',
+        `Lab test ${updatedOrder.testName} completed for ${updatedOrder.patientName}`,
+        'success',
+        'Lab'
+      );
+    }
+    this.notify();
+  }
+
+  // --- Pharmacy Dispensing ---
+  public markPrescriptionDispensed(prescriptionId: string) {
+    const all = this.getPrescriptions().map((rx) => {
+      if (rx.id === prescriptionId) {
+        return {
+          ...rx,
+          status: 'dispensed' as const,
+          medicines: rx.medicines.map((m) => ({ ...m, dispensed: true })),
+        };
+      }
+      return rx;
+    });
+    localStorage.setItem('ahc_prescriptions', JSON.stringify(all));
+    this.syncToFirestore('prescriptions', all);
+    this.notify();
+
+    this.addToast('Pharmacy Dispensed', `Medicines dispensed for Rx ${prescriptionId}`, 'info', 'Pharmacy');
+  }
+
+  // --- Staff Attendance ---
+  public getAttendance(): StaffAttendance[] {
+    return JSON.parse(localStorage.getItem('ahc_attendance') || '[]');
+  }
+
+  public clockInStaff(staffId: string, staffName: string, role: StaffUser['role']) {
+    const all = this.getAttendance();
+    const today = new Date().toISOString().split('T')[0];
+    const existing = all.find((a) => a.staffId === staffId && a.date === today);
+
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    let targetRecord: StaffAttendance;
+    if (existing) {
+      existing.clockInTime = nowTime;
+      existing.status = 'clocked_in';
+      targetRecord = existing;
+    } else {
+      targetRecord = {
+        id: `ATT-${Date.now()}`,
+        staffId,
+        staffName,
+        role,
+        date: today,
+        clockInTime: nowTime,
+        status: 'clocked_in',
+      };
+      all.unshift(targetRecord);
+    }
+    localStorage.setItem('ahc_attendance', JSON.stringify(all));
+    this.syncToFirestore('attendance', all);
+    saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-in sync notice:', err));
+    this.notify();
+    this.addToast('Attendance Clock-In', `${staffName} clocked in at ${nowTime}`, 'info', 'HR');
+  }
+
+  public clockOutStaff(staffId: string) {
+    const all = this.getAttendance();
+    const today = new Date().toISOString().split('T')[0];
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    let targetRecord: StaffAttendance | undefined;
+    const updated = all.map((a) => {
+      if (a.staffId === staffId && a.date === today) {
+        targetRecord = {
+          ...a,
+          clockOutTime: nowTime,
+          status: 'present' as const,
+        };
+        return targetRecord;
+      }
+      return a;
+    });
+
+    localStorage.setItem('ahc_attendance', JSON.stringify(updated));
+    this.syncToFirestore('attendance', updated);
+    if (targetRecord) {
+      saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-out sync notice:', err));
+    }
+    this.notify();
+    this.addToast('Attendance Clock-Out', `Clocked out at ${nowTime}`, 'info', 'HR');
+  }
+
+  // --- Home Nursing Bookings ---
+  public getHomeNursing(): HomeNursingBooking[] {
+    return JSON.parse(localStorage.getItem('ahc_home_nursing') || '[]');
+  }
+
+  public createHomeNursing(data: Omit<HomeNursingBooking, 'id' | 'createdAt' | 'status'>): HomeNursingBooking {
+    const all = this.getHomeNursing();
+    const newBooking: HomeNursingBooking = {
+      ...data,
+      id: `HNR-${Math.floor(300 + Math.random() * 700)}`,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+    };
+    all.unshift(newBooking);
+    localStorage.setItem('ahc_home_nursing', JSON.stringify(all));
+    this.syncToFirestore('home_nursing', all);
+    saveHomeNursingToSupabase(newBooking).catch((err) => console.warn('[Supabase] Home nursing sync notice:', err));
+    this.notify();
+    this.addToast('Home Nursing Requested', `Nursing booking created for ${newBooking.patientName}`, 'info');
+
+    this.logActivity({
+      category: 'booking',
+      title: `Home Nursing Booked: ${newBooking.serviceType}`,
+      description: `${newBooking.serviceType} booked for ${newBooking.patientName} (${newBooking.phone}) on ${newBooking.preferredDate} at ${newBooking.preferredTime}. Address: ${newBooking.address}`,
+      actor: 'Patient / Reception',
+      status: 'pending',
+      metadata: { bookingId: newBooking.id, serviceType: newBooking.serviceType, patientName: newBooking.patientName, nurse: newBooking.assignedNurse },
+    });
+
+    return newBooking;
+  }
+
+  public updateHomeNursingStatus(id: string, status: HomeNursingBooking['status'], nurse?: string) {
+    const all = this.getHomeNursing().map((h) =>
+      h.id === id ? { ...h, status, assignedNurse: nurse || h.assignedNurse } : h
+    );
+    localStorage.setItem('ahc_home_nursing', JSON.stringify(all));
+    this.syncToFirestore('home_nursing', all);
+    const updated = all.find((h) => h.id === id);
+    if (updated) {
+      saveHomeNursingToSupabase(updated).catch((err) => console.warn('[Supabase] Home nursing update sync notice:', err));
+    }
+    this.notify();
+  }
+
+  // --- Toasts & Notifications ---
+  public getToasts(): ToastNotification[] {
+    return JSON.parse(localStorage.getItem('ahc_toasts') || '[]');
+  }
+
+  public addToast(
+    title: string,
+    message: string,
+    type: 'info' | 'success' | 'warning' = 'info',
+    department?: string
+  ) {
+    const toasts = this.getToasts();
+    const newToast: ToastNotification = {
+      id: `TST-${Date.now()}-${Math.random()}`,
+      title,
+      message,
+      type,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      department,
+    };
+    toasts.unshift(newToast);
+    // Keep last 15 toasts
+    const truncatedToasts = toasts.slice(0, 15);
+    localStorage.setItem('ahc_toasts', JSON.stringify(truncatedToasts));
+    this.syncToFirestore('toasts', truncatedToasts);
+    this.notify();
+  }
+
+  public removeToast(id: string) {
+    const toasts = this.getToasts().filter((t) => t.id !== id);
+    localStorage.setItem('ahc_toasts', JSON.stringify(toasts));
+    this.syncToFirestore('toasts', toasts);
+    this.notify();
+  }
+
+  // --- Patient Bills & Invoicing ---
+  public getBills(): PatientBill[] {
+    const raw = localStorage.getItem('ahc_bills');
+    if (!raw) {
+      localStorage.setItem('ahc_bills', JSON.stringify(INITIAL_BILLS));
+      return INITIAL_BILLS;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+      return INITIAL_BILLS;
+    } catch {
+      return INITIAL_BILLS;
+    }
+  }
+
+  public createBill(
+    billData: Omit<PatientBill, 'id' | 'billNumber' | 'createdAt'>
+  ): PatientBill {
+    const all = this.getBills();
+    const nextNum = 1001 + all.length;
+    const year = new Date().getFullYear();
+    const invCode = String(7120 + all.length).padStart(5, '0');
+    const invoiceNumber = billData.invoiceNo || `AHC-${year}-${invCode}`;
+    const receiptNumber = billData.receiptNo || `RCP-${year}-${invCode}`;
+
+    const newBill: PatientBill = {
+      ...billData,
+      id: `BILL-${nextNum}`,
+      billNumber: invoiceNumber,
+      invoiceNo: invoiceNumber,
+      receiptNo: receiptNumber,
+      amountInWords: billData.amountInWords || numberToWordsPKR(billData.grandTotal),
+      createdAt: new Date().toISOString(),
+    };
+
+    all.unshift(newBill);
+    localStorage.setItem('ahc_bills', JSON.stringify(all));
+    this.syncToFirestore('bills', all);
+    saveBillToSupabase(newBill).catch((err) => console.warn('[Supabase] Bill sync notice:', err));
+    this.notify();
+
+    this.addToast(
+      'Invoice Generated',
+      `Bill ${newBill.billNumber} created for ${newBill.patientName} (Rs. ${newBill.grandTotal.toLocaleString()})`,
+      'success',
+      'Billing'
+    );
+
+    this.logActivity({
+      category: 'billing',
+      title: `Invoice Generated: ${newBill.billNumber}`,
+      description: `Bill ${newBill.billNumber} generated for ${newBill.patientName} - Amount: Rs. ${newBill.grandTotal.toLocaleString()} (${newBill.paymentMode} - ${newBill.paymentStatus})`,
+      actor: newBill.generatedBy || 'Billing Cashier',
+      status: newBill.paymentStatus === 'Paid' ? 'success' : 'pending',
+      metadata: { billNumber: newBill.billNumber, grandTotal: newBill.grandTotal, paymentMode: newBill.paymentMode },
+    });
+
+    return newBill;
+  }
+
+  public deleteBill(id: string) {
+    const all = this.getBills().filter((b) => b.id !== id);
+    localStorage.setItem('ahc_bills', JSON.stringify(all));
+    this.syncToFirestore('bills', all);
+    this.notify();
+    this.addToast('Invoice Deleted', `Removed bill record ${id}`, 'warning', 'Billing');
+  }
+
+  // --- Settings ---
+  public getSettings(): HospitalSettings {
+    return JSON.parse(localStorage.getItem('ahc_settings') || JSON.stringify(INITIAL_HOSPITAL_SETTINGS));
+  }
+
+  public updateSettings(settings: HospitalSettings) {
+    localStorage.setItem('ahc_settings', JSON.stringify(settings));
+    this.syncToFirestore('settings', settings);
+    saveSettingsToSupabase(settings).catch((err) => console.warn('[Supabase] Settings sync notice:', err));
+    this.notify();
+  }
+
+  // --- Medicine Inventory ---
+  public getMedicines(): MedicineStock[] {
+    const raw = localStorage.getItem('ahc_medicines');
+    if (!raw) {
+      localStorage.setItem('ahc_medicines', JSON.stringify(INITIAL_MEDICINES));
+      return INITIAL_MEDICINES;
+    }
+    return JSON.parse(raw);
+  }
+
+  public addMedicine(med: Omit<MedicineStock, 'id'>): MedicineStock {
+    const medicines = this.getMedicines();
+    const newMed: MedicineStock = {
+      ...med,
+      id: `MED-${Date.now().toString().slice(-4)}`,
+      sNo: medicines.length + 1,
+    };
+    medicines.push(newMed);
+    localStorage.setItem('ahc_medicines', JSON.stringify(medicines));
+    this.syncToFirestore('medicines', medicines);
+    saveMedicineToSupabase(newMed).catch((err) => console.warn('[Supabase] Medicine add sync notice:', err));
+    this.notify();
+    this.addToast('Medicine Stock Added', `${newMed.name} (${newMed.quantity} units) added to inventory`, 'success', 'Pharmacy');
+    return newMed;
+  }
+
+  public updateMedicine(med: MedicineStock) {
+    const medicines = this.getMedicines().map((m) => (m.id === med.id ? med : m));
+    localStorage.setItem('ahc_medicines', JSON.stringify(medicines));
+    this.syncToFirestore('medicines', medicines);
+    saveMedicineToSupabase(med).catch((err) => console.warn('[Supabase] Medicine update sync notice:', err));
+    this.notify();
+    this.addToast('Medicine Updated', `Stock record for ${med.name} updated`, 'info', 'Pharmacy');
+  }
+
+  public deleteMedicine(id: string) {
+    const medicines = this.getMedicines().filter((m) => m.id !== id);
+    localStorage.setItem('ahc_medicines', JSON.stringify(medicines));
+    this.syncToFirestore('medicines', medicines);
+    this.notify();
+    this.addToast('Medicine Removed', `Item deleted from pharmacy inventory`, 'warning', 'Pharmacy');
+  }
+
+  public adjustMedicineStock(id: string, deltaQuantity: number) {
+    let updatedMed: MedicineStock | undefined;
+    const medicines = this.getMedicines().map((m) => {
+      if (m.id === id) {
+        const newQty = Math.max(0, m.quantity + deltaQuantity);
+        updatedMed = { ...m, quantity: newQty };
+        return updatedMed;
+      }
+      return m;
+    });
+    localStorage.setItem('ahc_medicines', JSON.stringify(medicines));
+    this.syncToFirestore('medicines', medicines);
+    if (updatedMed) {
+      saveMedicineToSupabase(updatedMed).catch((err) => console.warn('[Supabase] Medicine stock sync notice:', err));
+    }
+    this.notify();
+  }
+
+  // --- Saved PDF Documents Archive Session ---
+  public getSavedDocuments(): SavedDocument[] {
+    const raw = localStorage.getItem('ahc_saved_documents');
+    if (!raw) {
+      localStorage.setItem('ahc_saved_documents', JSON.stringify(INITIAL_SAVED_DOCUMENTS));
+      return INITIAL_SAVED_DOCUMENTS;
+    }
+    return JSON.parse(raw);
+  }
+
+  public addSavedDocument(doc: Omit<SavedDocument, 'id' | 'date'>): SavedDocument {
+    const docs = this.getSavedDocuments();
+    const newDoc: SavedDocument = {
+      ...doc,
+      id: `DOC-${Date.now().toString().slice(-4)}`,
+      date: new Date().toLocaleString(),
+    };
+    docs.unshift(newDoc);
+    localStorage.setItem('ahc_saved_documents', JSON.stringify(docs));
+    this.syncToFirestore('saved_documents', docs);
+    saveSavedDocumentToSupabase(newDoc).catch((err) => console.warn('[Supabase] Saved doc sync notice:', err));
+    this.notify();
+    this.addToast('PDF Saved to Vault', `"${newDoc.title}" archived in Saved Documents Session`, 'success', 'Document Archive');
+    return newDoc;
+  }
+
+  public deleteSavedDocument(id: string) {
+    const docs = this.getSavedDocuments().filter((d) => d.id !== id);
+    localStorage.setItem('ahc_saved_documents', JSON.stringify(docs));
+    this.syncToFirestore('saved_documents', docs);
+    this.notify();
+    this.addToast('Document Deleted', 'Record permanently removed from Saved Vault', 'warning', 'Document Archive');
+  }
+
+  // --- Hospital System Backup & Data Management ---
+  public exportBackupData(): string {
+    const data = {
+      patients: this.getPatients(),
+      tokens: this.getTokens(),
+      prescriptions: this.getPrescriptions(),
+      labOrders: this.getLabOrders(),
+      medicines: this.getMedicines(),
+      staff: this.getStaff(),
+      attendanceRecords: this.getAttendance(),
+      settings: this.getSettings(),
+      savedDocuments: this.getSavedDocuments(),
+      exportedAt: new Date().toISOString(),
+      version: '1.0',
+    };
+    return JSON.stringify(data, null, 2);
+  }
+
+  public importBackupData(jsonString: string): boolean {
+    try {
+      const data = JSON.parse(jsonString);
+      if (data.patients) {
+        localStorage.setItem('ahc_patients', JSON.stringify(data.patients));
+        this.syncToFirestore('patients', data.patients);
+      }
+      if (data.tokens) {
+        localStorage.setItem('ahc_tokens', JSON.stringify(data.tokens));
+        this.syncToFirestore('tokens', data.tokens);
+      }
+      if (data.prescriptions) {
+        localStorage.setItem('ahc_prescriptions', JSON.stringify(data.prescriptions));
+        this.syncToFirestore('prescriptions', data.prescriptions);
+      }
+      if (data.labOrders) {
+        localStorage.setItem('ahc_lab_orders', JSON.stringify(data.labOrders));
+        this.syncToFirestore('lab_orders', data.labOrders);
+      }
+      if (data.medicines) {
+        localStorage.setItem('ahc_medicines', JSON.stringify(data.medicines));
+        this.syncToFirestore('medicines', data.medicines);
+      }
+      if (data.staff) {
+        localStorage.setItem('ahc_staff', JSON.stringify(data.staff));
+        this.syncToFirestore('staff', data.staff);
+      }
+      if (data.attendanceRecords) {
+        localStorage.setItem('ahc_attendance', JSON.stringify(data.attendanceRecords));
+        this.syncToFirestore('attendance', data.attendanceRecords);
+      }
+      if (data.settings) {
+        localStorage.setItem('ahc_settings', JSON.stringify(data.settings));
+        this.syncToFirestore('settings', data.settings);
+      }
+      if (data.savedDocuments) {
+        localStorage.setItem('ahc_saved_documents', JSON.stringify(data.savedDocuments));
+        this.syncToFirestore('saved_documents', data.savedDocuments);
+      }
+      this.notify();
+      this.addToast('Backup Restored', 'Hospital database imported successfully', 'success', 'System Backup');
+      return true;
+    } catch (err) {
+      console.error('Failed to parse backup file', err);
+      this.addToast('Import Failed', 'Invalid backup file format', 'warning', 'System Backup');
+      return false;
+    }
+  }
+
+  public resetToDefaultData() {
+    localStorage.removeItem('ahc_patients');
+    localStorage.removeItem('ahc_tokens');
+    localStorage.removeItem('ahc_prescriptions');
+    localStorage.removeItem('ahc_lab_orders');
+    localStorage.removeItem('ahc_medicines');
+    localStorage.removeItem('ahc_saved_documents');
+    localStorage.removeItem('ahc_attendance');
+    this.initLocalStorage();
+    this.syncToFirestore('staff', INITIAL_STAFF);
+    this.syncToFirestore('patients', INITIAL_PATIENTS);
+    this.syncToFirestore('tokens', INITIAL_TOKENS);
+    this.syncToFirestore('prescriptions', INITIAL_PRESCRIPTIONS);
+    this.syncToFirestore('lab_orders', INITIAL_LAB_ORDERS);
+    this.syncToFirestore('attendance', INITIAL_ATTENDANCE);
+    this.syncToFirestore('home_nursing', INITIAL_HOME_NURSING);
+    this.syncToFirestore('settings', INITIAL_HOSPITAL_SETTINGS);
+    this.syncToFirestore('medicines', INITIAL_MEDICINES);
+    this.syncToFirestore('saved_documents', INITIAL_SAVED_DOCUMENTS);
+    this.notify();
+    this.addToast('Database Reset', 'Reset hospital data to clean default baseline', 'info', 'System Admin');
+  }
+
+  public async syncAllToSupabase() {
+    return syncAllStoreDataToSupabase({
+      patients: this.getPatients(),
+      tokens: this.getTokens(),
+      bills: this.getBills(),
+      prescriptions: this.getPrescriptions(),
+      labOrders: this.getLabOrders(),
+      medicines: this.getMedicines(),
+      staff: this.getStaff(),
+      attendance: this.getAttendance(),
+      homeNursing: this.getHomeNursing(),
+      savedDocuments: this.getSavedDocuments(),
+    });
+  }
+
+  // --- Master Admin Single-Slot Management ---
+  public isMasterAdminSlotClaimed(): boolean {
+    const isClaimedFlag = localStorage.getItem('ahc_master_admin_claimed') === 'true';
+    if (isClaimedFlag) return true;
+    const staff = this.getStaff();
+    return staff.some((s) => s.isMasterAdmin === true);
+  }
+
+  public getMasterAdminDetails(): StaffUser | null {
+    const staff = this.getStaff();
+    return staff.find((s) => s.isMasterAdmin === true) || null;
+  }
+
+  public registerMasterAdmin(data: {
+    name: string;
+    username: string;
+    password: string;
+    email?: string;
+    phone?: string;
+    recoveryPin?: string;
+  }): { success: boolean; message: string; admin?: StaffUser } {
+    if (this.isMasterAdminSlotClaimed()) {
+      return {
+        success: false,
+        message: 'The single Master Admin account slot has already been claimed. Nobody else is allowed to create an admin account on this website.',
+      };
+    }
+
+    const cleanUsername = data.username.trim().toLowerCase();
+    const all = this.getStaff();
+
+    if (all.some((s) => s.username.toLowerCase() === cleanUsername)) {
+      return {
+        success: false,
+        message: `Username '${cleanUsername}' is already in use. Please choose another username.`,
+      };
+    }
+
+    const masterAdmin: StaffUser = {
+      id: `ADM-MASTER-${Date.now().toString().slice(-4)}`,
+      name: data.name.trim(),
+      username: cleanUsername,
+      password: data.password,
+      role: 'admin',
+      department: 'Super Admin',
+      specialty: 'Master Administrator',
+      phone: data.phone?.trim() || '+92 300 0000000',
+      email: data.email?.trim() || 'admin@ahccloud.com.pk',
+      isReceptionistAndAdmin: true,
+      isMasterAdmin: true,
+    };
+
+    all.unshift(masterAdmin);
+    localStorage.setItem('ahc_staff', JSON.stringify(all));
+    localStorage.setItem('ahc_master_admin_claimed', 'true');
+    localStorage.setItem('ahc_master_admin_username', cleanUsername);
+
+    this.syncToFirestore('staff', all);
+    saveStaffToSupabase(masterAdmin).catch((err) => console.warn('[Supabase] Master admin sync notice:', err));
+
+    this.logActivity({
+      category: 'auth',
+      title: 'Master Admin Account Claimed & Registered',
+      description: `Single Master Admin slot claimed by ${masterAdmin.name} (@${masterAdmin.username}). New admin registration is now permanently locked.`,
+      actor: masterAdmin.name,
+      status: 'success',
+      metadata: { adminId: masterAdmin.id, username: masterAdmin.username },
+    });
+
+    this.addToast(
+      'Master Admin Created',
+      `Super Admin account created for ${masterAdmin.name}. Admin registration slot is now permanently locked.`,
+      'success',
+      'Security'
+    );
+    this.notify();
+
+    return {
+      success: true,
+      message: 'Master Admin account created successfully! Slot is now permanently locked.',
+      admin: masterAdmin,
+    };
+  }
+
+  // --- Activities & Audit Log ---
+  public getActivities(): ActivityLog[] {
+    const raw = localStorage.getItem('ahc_activities');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      } catch {}
+    }
+    const initial = this.generateHistoricalActivities();
+    localStorage.setItem('ahc_activities', JSON.stringify(initial));
+    return initial;
+  }
+
+  public logActivity(activity: Omit<ActivityLog, 'id' | 'timestamp'> & { timestamp?: string }): ActivityLog {
+    const all = this.getActivities();
+    const newActivity: ActivityLog = {
+      ...activity,
+      id: `ACT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: activity.timestamp || new Date().toISOString(),
+      status: activity.status || 'info',
+    };
+    all.unshift(newActivity);
+    const trimmed = all.slice(0, 300);
+    localStorage.setItem('ahc_activities', JSON.stringify(trimmed));
+    this.syncToFirestore('activities', trimmed);
+    this.notify();
+    return newActivity;
+  }
+
+  private generateHistoricalActivities(): ActivityLog[] {
+    const activities: ActivityLog[] = [];
+    const tokens = this.getTokens();
+    const bills = this.getBills();
+    const patients = this.getPatients();
+    const prescriptions = this.getPrescriptions();
+    const nursing = this.getHomeNursing();
+
+    // Map tokens
+    tokens.forEach((t) => {
+      activities.push({
+        id: `ACT-TKN-${t.id}`,
+        category: 'booking',
+        title: `OPD Consultation Token: ${t.tokenNumber}`,
+        description: `Token ${t.tokenNumber} issued to ${t.patientName} (${t.patientPhone}) for ${t.doctorName} in ${t.department}. Fee: Rs. ${t.netFee}`,
+        actor: 'Receptionist Desk',
+        timestamp: t.createdAt,
+        status: t.queueStatus === 'completed' ? 'success' : t.queueStatus === 'cancelled' ? 'warning' : 'info',
+        metadata: { tokenId: t.id, tokenNumber: t.tokenNumber, patientName: t.patientName, doctorName: t.doctorName, fee: t.netFee },
+      });
+    });
+
+    // Map bills
+    bills.forEach((b) => {
+      activities.push({
+        id: `ACT-BIL-${b.id}`,
+        category: 'billing',
+        title: `Invoice Generated: ${b.billNumber}`,
+        description: `Bill ${b.billNumber} generated for ${b.patientName} - Amount: Rs. ${b.grandTotal.toLocaleString()} (${b.paymentMode} - ${b.paymentStatus})`,
+        actor: b.generatedBy || 'Billing Cashier',
+        timestamp: b.createdAt,
+        status: b.paymentStatus === 'Paid' ? 'success' : 'pending',
+        metadata: { billNumber: b.billNumber, grandTotal: b.grandTotal, paymentMode: b.paymentMode },
+      });
+    });
+
+    // Map patients
+    patients.forEach((p) => {
+      activities.push({
+        id: `ACT-PAT-${p.id}`,
+        category: 'patient',
+        title: `Patient Registration: ${p.name}`,
+        description: `New patient record created for ${p.name} (MR: ${p.mrNumber || p.id}, Phone: ${p.phone}, Age: ${p.age || 'N/A'})`,
+        actor: p.registeredBy || 'Reception Desk',
+        timestamp: p.registeredAt,
+        status: 'success',
+        metadata: { patientId: p.id, patientName: p.name, phone: p.phone },
+      });
+    });
+
+    // Map prescriptions
+    prescriptions.forEach((rx) => {
+      activities.push({
+        id: `ACT-RX-${rx.id}`,
+        category: 'prescription',
+        title: `Prescription Issued: ${rx.id}`,
+        description: `Clinical prescription issued to ${rx.patientName} by ${rx.doctorName} (Diagnosis: ${rx.diagnosis || 'Clinical evaluation'})`,
+        actor: rx.doctorName,
+        timestamp: `${rx.date}T10:00:00`,
+        status: 'success',
+        metadata: { rxId: rx.id, patientName: rx.patientName, doctorName: rx.doctorName },
+      });
+    });
+
+    // Map nursing bookings
+    nursing.forEach((h) => {
+      activities.push({
+        id: `ACT-HNR-${h.id}`,
+        category: 'booking',
+        title: `Home Nursing Booked: ${h.serviceType}`,
+        description: `${h.serviceType} booked for ${h.patientName} (${h.phone}) on ${h.preferredDate} at ${h.preferredTime}. Address: ${h.address}`,
+        actor: 'Patient Portal / Reception',
+        timestamp: h.createdAt,
+        status: h.status === 'completed' ? 'success' : 'pending',
+        metadata: { bookingId: h.id, serviceType: h.serviceType, patientName: h.patientName, nurse: h.assignedNurse },
+      });
+    });
+
+    activities.push({
+      id: 'ACT-SYS-INIT',
+      category: 'system',
+      title: 'Hospital Core System Initialized',
+      description: 'AHC Cloud Healthcare ERP operational with 256-Bit encryption and multi-role audit trail.',
+      actor: 'System Engine',
+      timestamp: new Date().toISOString(),
+      status: 'info',
+    });
+
+    return activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }
+
+  // --- Unified Patient Bookings Tracker ---
+  public getAllPatientBookings() {
+    const tokens = this.getTokens();
+    const homeNursing = this.getHomeNursing();
+
+    const opdBookings = tokens.map((t) => ({
+      id: t.id,
+      bookingType: 'OPD Token' as const,
+      bookingNumber: t.tokenNumber,
+      patientId: t.patientId,
+      patientName: t.patientName,
+      patientPhone: t.patientPhone,
+      doctorOrService: t.doctorName,
+      departmentOrAddress: `${t.department} (Room ${t.roomNo})`,
+      scheduledDate: new Date(t.createdAt).toISOString().split('T')[0],
+      scheduledTime: new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      fee: t.netFee,
+      paymentStatus: t.isPaid ? 'Paid' : 'Unpaid',
+      status: t.queueStatus,
+      createdAt: t.createdAt,
+      notes: t.notes,
+    }));
+
+    const nursingBookings = homeNursing.map((h) => ({
+      id: h.id,
+      bookingType: 'Home Nursing' as const,
+      bookingNumber: h.id,
+      patientId: undefined,
+      patientName: h.patientName,
+      patientPhone: h.phone,
+      doctorOrService: `${h.serviceType} (Nurse: ${h.assignedNurse || 'Unassigned'})`,
+      departmentOrAddress: h.address,
+      scheduledDate: h.preferredDate,
+      scheduledTime: h.preferredTime,
+      fee: h.fee || 0,
+      paymentStatus: h.status === 'completed' ? 'Paid' : 'Pending',
+      status: h.status,
+      createdAt: h.createdAt,
+      notes: h.notes,
+    }));
+
+    return [...opdBookings, ...nursingBookings].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+}
+
+export const store = new StoreService();
