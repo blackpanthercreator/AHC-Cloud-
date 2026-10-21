@@ -3,6 +3,7 @@ import { StaffUser, Token, Patient, Prescription, PrescribedMedicine, Vitals } f
 import { store } from '../../services/store';
 import { AttendanceWidget } from '../common/AttendanceWidget';
 import { PrintModal } from '../common/PrintModal';
+import { MedicalRecordPrintModal } from '../common/MedicalRecordPrintModal';
 import { VoiceInputButton } from '../common/VoiceInputButton';
 import {
   Stethoscope,
@@ -18,6 +19,8 @@ import {
   FlaskConical,
   ChevronRight,
   AlertCircle,
+  Sparkles,
+  Bot,
 } from 'lucide-react';
 
 interface DoctorDashboardProps {
@@ -32,6 +35,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
   const [patientHistory, setPatientHistory] = useState<Prescription[]>([]);
 
   const [createdPrescription, setCreatedPrescription] = useState<Prescription | null>(null);
+  const [isMedicalRecordPrintOpen, setIsMedicalRecordPrintOpen] = useState(false);
 
   // Prescription Form State
   const [vitals, setVitals] = useState<Vitals>({
@@ -279,13 +283,13 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
             {tokens.length === 0 ? (
               <p className="text-xs text-slate-400 italic">No patients assigned today.</p>
             ) : (
-              tokens.map((token) => {
+              tokens.map((token, idx) => {
                 const isSelected = selectedToken?.id === token.id;
                 const isConsulting = token.queueStatus === 'in_consultation';
 
                 return (
                   <div
-                    key={token.id}
+                    key={`${token.id}-${idx}`}
                     onClick={() => handleCallPatient(token)}
                     className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
                       isSelected
@@ -377,8 +381,47 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
                   </button>
                 </div>
 
-                <div className="text-[11px] font-mono text-slate-500">
-                  Doctor: <strong className="text-slate-800">{currentUser.name}</strong>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prompt = activePatient
+                        ? `Clinical Consultation Review for ${activePatient.name} (${activePatient.gender}, ${activePatient.age}y):
+Vitals: BP ${vitals.bp}, Pulse ${vitals.pulse} bpm, Temp ${vitals.temp}°F, SpO2 ${vitals.spo2}%.
+Chief Complaints: "${chiefComplaints || 'Pending'}"
+Current Prescriptions/Diagnosis: "${diagnosis || 'Under evaluation'}"
+Please provide clinical differential diagnoses, red-flag symptoms, and evidence-based treatment suggestions.`
+                        : 'Review clinical symptoms and recommend evidence-based differential diagnosis.';
+                      
+                      window.dispatchEvent(
+                        new CustomEvent('ahc_open_gemini_chat', {
+                          detail: {
+                            role: 'clinical_consult',
+                            prompt,
+                          },
+                        })
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 text-teal-800 border border-teal-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group"
+                    title="Open Gemini AI Clinical Consult with current patient case"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-teal-600 group-hover:rotate-12 transition-transform" />
+                    <span>Gemini AI Consult</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsMedicalRecordPrintOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                    title="Print standard A4 Medical Record dossier for this patient"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Print A4 Record</span>
+                  </button>
+
+                  <div className="text-[11px] font-mono text-slate-500">
+                    Doctor: <strong className="text-slate-800">{currentUser.name}</strong>
+                  </div>
                 </div>
               </div>
 
@@ -537,7 +580,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
                       <div className="space-y-2.5 pt-2">
                         {medicines.map((med, idx) => (
                           <div
-                            key={med.id || idx}
+                            key={`${med.id || 'med'}-${idx}`}
                             className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-center"
                           >
                             <div className="sm:col-span-4">
@@ -749,10 +792,21 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
               {/* Tab 2: Patient Medical History */}
               {activeTab === 'history' && (
                 <div className="p-6 space-y-4">
-                  <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                    <History className="w-4 h-4 text-sky-600" />
-                    Past Consultation Records for {activePatient.name}
-                  </h4>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+                    <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                      <History className="w-4 h-4 text-sky-600" />
+                      Past Consultation Records for {activePatient.name}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setIsMedicalRecordPrintOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black transition-all shadow-sm cursor-pointer self-start sm:self-auto"
+                      title="Open standard A4 medical record view"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Complete A4 Record</span>
+                    </button>
+                  </div>
 
                   {patientHistory.length === 0 ? (
                     <div className="bg-slate-50 rounded-xl p-8 text-center border border-slate-200 text-slate-400">
@@ -761,8 +815,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
                     </div>
                   ) : (
                     <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
-                      {patientHistory.map((rx) => (
-                        <div key={rx.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                      {patientHistory.map((rx, idx) => (
+                        <div key={`${rx.id}-${idx}`} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                           <div className="flex items-center justify-between border-b pb-2">
                             <div>
                               <span className="font-mono font-bold text-sky-700 text-xs">{rx.id}</span>

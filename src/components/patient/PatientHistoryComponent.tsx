@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Patient, Prescription, LabTestOrder, Token, HomeNursingBooking } from '../../types';
 import { store } from '../../services/store';
 import { ProfilePhotoModal } from '../common/ProfilePhotoModal';
+import { MedicalRecordPrintModal } from '../common/MedicalRecordPrintModal';
+import { PrintModal } from '../common/PrintModal';
 import {
   FileText,
   FlaskConical,
@@ -16,6 +18,7 @@ import {
   Phone,
   UserCheck,
   Camera,
+  Printer,
 } from 'lucide-react';
 
 interface PatientHistoryComponentProps {
@@ -30,6 +33,11 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
   const [homeNursing, setHomeNursing] = useState<HomeNursingBooking[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+
+  // Print Modals State
+  const [isMedicalRecordPrintOpen, setIsMedicalRecordPrintOpen] = useState(false);
+  const [selectedPrintPrescription, setSelectedPrintPrescription] = useState<Prescription | null>(null);
+  const [selectedPrintLab, setSelectedPrintLab] = useState<LabTestOrder | null>(null);
 
   // Password / PIN Change State
   const [isChangingPin, setIsChangingPin] = useState(false);
@@ -194,6 +202,15 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
               <span className="text-[10px] text-teal-200 block uppercase font-bold">Medical History</span>
               <span className="font-semibold text-teal-100">{patient.medicalConditions || 'No Chronic Disease'}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsMedicalRecordPrintOpen(true)}
+              className="bg-rose-500 hover:bg-rose-400 text-white font-black px-3.5 py-2 rounded-xl border border-rose-400/40 flex items-center gap-1.5 shadow-md shadow-rose-950/40 transition-all cursor-pointer"
+              title="Print official standard A4 medical record dossier"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>A4 Printout</span>
+            </button>
           </div>
         </div>
       </div>
@@ -250,15 +267,27 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
           </button>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search records..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setIsMedicalRecordPrintOpen(true)}
+            className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-black px-4 py-2 rounded-xl flex items-center gap-2 shadow-md shadow-rose-900/30 transition-all cursor-pointer whitespace-nowrap"
+            title="Open Dedicated A4 Medical Record Print View"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Medical Record (A4)</span>
+          </button>
+
+          <div className="relative flex-1 sm:w-64 min-w-[180px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search records..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
         </div>
       </div>
 
@@ -274,9 +303,9 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
               </p>
             </div>
           ) : (
-            filteredPrescriptions.map((rx) => (
+            filteredPrescriptions.map((rx, idx) => (
               <div
-                key={rx.id}
+                key={`${rx.id}-${idx}`}
                 className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
@@ -291,6 +320,18 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
                     <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
                       {rx.doctorName} <span className="text-xs font-normal text-teal-700">({rx.doctorSpecialty})</span>
                     </h3>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPrintPrescription(rx)}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      title="Print Official Prescription Slip"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Print Rx</span>
+                    </button>
                   </div>
                 </div>
 
@@ -357,8 +398,8 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
               </p>
             </div>
           ) : (
-            filteredLabs.map((lab) => (
-              <div key={lab.id} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            filteredLabs.map((lab, idx) => (
+              <div key={`${lab.id}-${idx}`} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3 mb-4">
                   <div>
                     <div className="flex items-center gap-2">
@@ -375,6 +416,18 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
                     </div>
                     <h3 className="text-base font-extrabold text-slate-900 mt-1">{lab.testName}</h3>
                     <p className="text-xs text-slate-500">Ordered by: {lab.doctorName}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPrintLab(lab)}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      title="Print Official Lab Report"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Print Lab Report</span>
+                    </button>
                   </div>
                 </div>
 
@@ -434,9 +487,9 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
       {/* Tab Content 3: Active Tokens & Appointments */}
       {activeTab === 'tokens' && (
         <div className="space-y-4">
-          {tokens.map((token) => (
+          {tokens.map((token, idx) => (
             <div
-              key={token.id}
+              key={`${token.id}-${idx}`}
               className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
             >
               <div className="flex items-center gap-4">
@@ -509,8 +562,8 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
               </p>
             </div>
           ) : (
-            homeNursing.map((booking) => (
-              <div key={booking.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            homeNursing.map((booking, idx) => (
+              <div key={`${booking.id}-${idx}`} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
                 <div className="flex justify-between items-start border-b pb-3">
                   <div>
                     <span className="font-mono font-bold text-teal-700 text-xs">{booking.id}</span>
@@ -715,6 +768,34 @@ export const PatientHistoryComponent: React.FC<PatientHistoryComponentProps> = (
           user={patient}
           userType="patient"
           onClose={() => setIsPhotoModalOpen(false)}
+        />
+      )}
+
+      {/* Dedicated A4 Medical Record Print Modal */}
+      {isMedicalRecordPrintOpen && (
+        <MedicalRecordPrintModal
+          patient={patient}
+          onClose={() => setIsMedicalRecordPrintOpen(false)}
+        />
+      )}
+
+      {/* Individual Prescription Print Modal */}
+      {selectedPrintPrescription && (
+        <PrintModal
+          type="prescription"
+          data={selectedPrintPrescription}
+          patientData={patient}
+          onClose={() => setSelectedPrintPrescription(null)}
+        />
+      )}
+
+      {/* Individual Lab Report Print Modal */}
+      {selectedPrintLab && (
+        <PrintModal
+          type="lab"
+          data={selectedPrintLab}
+          patientData={patient}
+          onClose={() => setSelectedPrintLab(null)}
         />
       )}
     </div>

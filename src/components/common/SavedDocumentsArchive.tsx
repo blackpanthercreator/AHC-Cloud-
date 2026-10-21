@@ -205,9 +205,9 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
             <p className="text-xs italic font-medium">No saved PDF documents match your search or filter.</p>
           </div>
         ) : (
-          filteredDocs.map((doc) => (
+          filteredDocs.map((doc, idx) => (
             <div
-              key={doc.id}
+              key={`${doc.id}-${idx}`}
               className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 hover:shadow-md transition-all flex flex-col justify-between group"
             >
               <div className="space-y-2">

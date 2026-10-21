@@ -102,7 +102,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
 
       {/* Header Bar */}
       <header className="p-6 max-w-7xl mx-auto w-full flex items-center justify-between relative z-10">
-        <AHCLogo size="md" className="brightness-125" showText={true} />
+        <AHCLogo size="md" className="bg-white/95 rounded-xl px-3 py-1 shadow-md border border-slate-200 backdrop-blur-xs" showText={true} />
         <div className="flex items-center gap-3">
           <ThemeToggle showLabel={true} />
           <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-teal-300 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1.5 rounded-full">
@@ -199,6 +199,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
         {/* Portal Login Form Container */}
         <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
           <div className="text-center mb-6">
+            <div className="flex justify-center mb-4">
+              <AHCLogo size="lg" className="bg-white/95 rounded-2xl px-4 py-2 shadow-lg shadow-black/25 border border-slate-200" showText={true} />
+            </div>
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2">
               {portalType === 'patient'
                 ? 'Patient Access Portal'

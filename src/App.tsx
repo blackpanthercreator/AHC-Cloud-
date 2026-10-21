@@ -15,6 +15,10 @@ import { PharmacyDashboard } from './components/dashboards/PharmacyDashboard';
 import { PatientDashboard } from './components/dashboards/PatientDashboard';
 import { AdminDashboard } from './components/dashboards/AdminDashboard';
 import { AdminAuthModal } from './components/auth/AdminAuthModal';
+import { GeminiChatbotModal } from './components/gemini/GeminiChatbotModal';
+import { AudioTranscriberModal } from './components/gemini/AudioTranscriberModal';
+import { GeminiFloatingWidget } from './components/gemini/GeminiFloatingWidget';
+import { AssistantRole } from './services/gemini';
 import {
   LogOut,
   Building,
@@ -30,6 +34,8 @@ import {
   Search,
   Command,
   Lock,
+  Sparkles,
+  Mic,
 } from 'lucide-react';
 
 export default function App() {
@@ -42,8 +48,12 @@ export default function App() {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isGeminiChatOpen, setIsGeminiChatOpen] = useState(false);
+  const [isGeminiTranscribeOpen, setIsGeminiTranscribeOpen] = useState(false);
+  const [geminiChatRole, setGeminiChatRole] = useState<AssistantRole>('clinical_consult');
+  const [geminiChatPrompt, setGeminiChatPrompt] = useState<string>('');
 
-  // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Shift+?)
+  // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Ctrl+J, Ctrl+M, Shift+?)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore shortcut hotkeys when typing in form input / textarea (unless it's Escape or Ctrl+K / Cmd+K)
@@ -53,6 +63,18 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setIsGeminiChatOpen((prev) => !prev);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setIsGeminiTranscribeOpen((prev) => !prev);
         return;
       }
 
@@ -81,14 +103,37 @@ export default function App() {
         return;
       }
 
-      if (e.key === 'Escape' && isCommandPaletteOpen) {
-        setIsCommandPaletteOpen(false);
+      if (e.key === 'Escape') {
+        if (isCommandPaletteOpen) setIsCommandPaletteOpen(false);
+        if (isGeminiChatOpen) setIsGeminiChatOpen(false);
+        if (isGeminiTranscribeOpen) setIsGeminiTranscribeOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCommandPaletteOpen]);
+  }, [isCommandPaletteOpen, isGeminiChatOpen, isGeminiTranscribeOpen]);
+
+  // Global custom events for opening Gemini chat & transcription
+  useEffect(() => {
+    const handleOpenChat = (e: any) => {
+      if (e.detail?.role) setGeminiChatRole(e.detail.role);
+      if (e.detail?.prompt) setGeminiChatPrompt(e.detail.prompt);
+      setIsGeminiChatOpen(true);
+    };
+
+    const handleOpenTranscribe = () => {
+      setIsGeminiTranscribeOpen(true);
+    };
+
+    window.addEventListener('ahc_open_gemini_chat', handleOpenChat);
+    window.addEventListener('ahc_open_gemini_transcribe', handleOpenTranscribe);
+
+    return () => {
+      window.removeEventListener('ahc_open_gemini_chat', handleOpenChat);
+      window.removeEventListener('ahc_open_gemini_transcribe', handleOpenTranscribe);
+    };
+  }, []);
 
   useEffect(() => {
     if (currentUser) {
@@ -248,6 +293,26 @@ export default function App() {
               Live Sync Active
             </div>
 
+            {/* Gemini AI Assistant Trigger Button */}
+            <button
+              onClick={() => setIsGeminiChatOpen(true)}
+              className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/60 dark:to-emerald-950/60 hover:from-teal-100 hover:to-emerald-100 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
+              title="Open Gemini Clinical AI Assistant (Ctrl+J)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-12 transition-transform" />
+              <span className="hidden sm:inline">Gemini AI</span>
+            </button>
+
+            {/* Voice Transcribe Trigger Button */}
+            <button
+              onClick={() => setIsGeminiTranscribeOpen(true)}
+              className="hidden md:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
+              title="Transcribe Audio via Microphone (gemini-3.5-transcribe • Ctrl+M)"
+            >
+              <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Transcribe</span>
+            </button>
+
             {/* Global Command Palette / Search Trigger Button */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
@@ -399,6 +464,36 @@ export default function App() {
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
         onLoginSuccess={(user, role) => handleLoginSuccess(user, role)}
+      />
+
+      {/* Gemini AI Multi-Turn Chatbot Modal */}
+      <GeminiChatbotModal
+        isOpen={isGeminiChatOpen}
+        onClose={() => {
+          setIsGeminiChatOpen(false);
+          setGeminiChatPrompt('');
+        }}
+        initialRole={geminiChatRole}
+        initialPrompt={geminiChatPrompt}
+      />
+
+      {/* Audio Transcriber & Dictation Modal */}
+      <AudioTranscriberModal
+        isOpen={isGeminiTranscribeOpen}
+        onClose={() => setIsGeminiTranscribeOpen(false)}
+        onOpenChatWithText={(text) => {
+          setGeminiChatPrompt(text);
+          setIsGeminiChatOpen(true);
+        }}
+      />
+
+      {/* Floating Gemini AI Quick Access Widget */}
+      <GeminiFloatingWidget
+        onOpenChat={(role) => {
+          if (role) setGeminiChatRole(role);
+          setIsGeminiChatOpen(true);
+        }}
+        onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Patient } from '../../types';
 import { PatientHistoryComponent } from '../patient/PatientHistoryComponent';
-import { Heart, LogOut, ShieldCheck } from 'lucide-react';
+import { Heart, LogOut, ShieldCheck, Sparkles } from 'lucide-react';
 
 interface PatientDashboardProps {
   currentPatient: Patient;
@@ -25,13 +25,31 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ currentPatie
           </div>
         </div>
 
-        <button
-          onClick={onLogout}
-          className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg border border-slate-200 transition-colors"
-        >
-          <LogOut className="w-4 h-4 text-rose-600" />
-          Exit Patient Portal
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent('ahc_open_gemini_chat', {
+                  detail: {
+                    role: 'patient_guide',
+                    prompt: `Hello, I am patient ${currentPatient.name}. Can you explain general health guidelines and how to understand hospital lab reports?`,
+                  },
+                })
+              );
+            }}
+            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 text-teal-800 text-xs font-bold px-3 py-2 rounded-lg border border-teal-200 transition-colors shadow-2xs cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-teal-600" />
+            AI Health Guide
+          </button>
+          <button
+            onClick={onLogout}
+            className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg border border-slate-200 transition-colors"
+          >
+            <LogOut className="w-4 h-4 text-rose-600" />
+            Exit Patient Portal
+          </button>
+        </div>
       </div>
 
       {/* Main Historical Medical Records Component */}

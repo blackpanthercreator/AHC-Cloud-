@@ -1,6 +1,6 @@
 {
   "name": "AHC Cloud",
   "description": "Comprehensive Hospital Management System for AHC Cloud with role-based access for Admin, Receptionist, Doctor, Lab, Pharmacy, and Patient.",
-  "requestFramePermissions": ["camera"],
+  "requestFramePermissions": ["camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

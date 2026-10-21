@@ -293,7 +293,7 @@ export const ActivitiesExplorerComponent: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {filteredActivities.map((act) => {
+            {filteredActivities.map((act, idx) => {
               const dateObj = new Date(act.timestamp);
               const formattedDate = dateObj.toLocaleDateString('en-GB', {
                 day: '2-digit',
@@ -308,7 +308,7 @@ export const ActivitiesExplorerComponent: React.FC = () => {
 
               return (
                 <div
-                  key={act.id}
+                  key={`${act.id}-${idx}`}
                   className="p-4 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3.5">

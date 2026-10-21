@@ -1,0 +1,210 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+
+export interface AudioRecorderState {
+  isRecording: boolean;
+  isPaused: boolean;
+  duration: number; // in seconds
+  audioBlob: Blob | null;
+  audioBase64: string | null;
+  mimeType: string;
+  error: string | null;
+}
+
+export function useAudioRecorder() {
+  const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [audioBase64, setAudioBase64] = useState<string | null>(null);
+  const [mimeType, setMimeType] = useState('audio/webm');
+  const [error, setError] = useState<string | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  const clearTimer = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const startRecording = useCallback(async () => {
+    setError(null);
+    setAudioBlob(null);
+    setAudioBase64(null);
+    chunksRef.current = [];
+    setDuration(0);
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Microphone access is not supported by your browser.');
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+
+      streamRef.current = stream;
+
+      // Select best supported mimeType
+      let selectedMime = 'audio/webm';
+      if (typeof MediaRecorder.isTypeSupported === 'function') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          selectedMime = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          selectedMime = 'audio/mp4';
+        } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
+          selectedMime = 'audio/ogg';
+        }
+      }
+      setMimeType(selectedMime);
+
+      const recorder = new MediaRecorder(stream, { mimeType: selectedMime });
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const fullBlob = new Blob(chunksRef.current, { type: selectedMime });
+        setAudioBlob(fullBlob);
+
+        // Convert Blob to base64
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = reader.result as string;
+          setAudioBase64(res);
+        };
+        reader.readAsDataURL(fullBlob);
+
+        // Stop all audio tracks
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop());
+          streamRef.current = null;
+        }
+        setIsRecording(false);
+        setIsPaused(false);
+        clearTimer();
+      };
+
+      recorder.start(250); // Slice every 250ms
+      setIsRecording(true);
+      setIsPaused(false);
+
+      clearTimer();
+      timerRef.current = window.setInterval(() => {
+        setDuration((prev) => prev + 1);
+      }, 1000);
+    } catch (err: any) {
+      console.error('Microphone recording error:', err);
+      let msg = 'Failed to access microphone.';
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        msg = 'Microphone permission was denied. Please allow microphone access in your browser.';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        msg = 'No microphone device was detected on your system.';
+      } else if (err.message) {
+        msg = err.message;
+      }
+      setError(msg);
+      setIsRecording(false);
+      setIsPaused(false);
+      clearTimer();
+    }
+  }, []);
+
+  const stopRecording = useCallback((): Promise<{ blob: Blob; base64: string; mimeType: string }> => {
+    return new Promise((resolve, reject) => {
+      const recorder = mediaRecorderRef.current;
+      if (!recorder || recorder.state === 'inactive') {
+        reject(new Error('Recorder is not active.'));
+        return;
+      }
+
+      recorder.addEventListener(
+        'stop',
+        () => {
+          const fullBlob = new Blob(chunksRef.current, { type: mimeType });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const b64 = reader.result as string;
+            resolve({ blob: fullBlob, base64: b64, mimeType });
+          };
+          reader.onerror = () => reject(new Error('Failed to read recorded audio'));
+          reader.readAsDataURL(fullBlob);
+        },
+        { once: true }
+      );
+
+      recorder.stop();
+    });
+  }, [mimeType]);
+
+  const pauseRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.pause();
+      setIsPaused(true);
+      clearTimer();
+    }
+  }, []);
+
+  const resumeRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
+      mediaRecorderRef.current.resume();
+      setIsPaused(false);
+      timerRef.current = window.setInterval(() => {
+        setDuration((prev) => prev + 1);
+      }, 1000);
+    }
+  }, []);
+
+  const reset = useCallback(() => {
+    clearTimer();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setIsRecording(false);
+    setIsPaused(false);
+    setDuration(0);
+    setAudioBlob(null);
+    setAudioBase64(null);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearTimer();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  return {
+    isRecording,
+    isPaused,
+    duration,
+    audioBlob,
+    audioBase64,
+    mimeType,
+    error,
+    startRecording,
+    stopRecording,
+    pauseRecording,
+    resumeRecording,
+    reset,
+  };
+}

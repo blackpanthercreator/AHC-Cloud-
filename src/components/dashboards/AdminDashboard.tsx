@@ -412,8 +412,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {staffList.map((staff) => (
-                    <tr key={staff.id} className="hover:bg-slate-50">
+                  {staffList.map((staff, idx) => (
+                    <tr key={`${staff.id}-${idx}`} className="hover:bg-slate-50">
                       <td className="p-3">
                         <div className="flex items-center gap-2.5">
                           <button

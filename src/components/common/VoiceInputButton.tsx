@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Mic, MicOff, Sparkles, StopCircle } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Mic, MicOff, Sparkles, StopCircle, Loader2 } from 'lucide-react';
 import { store } from '../../services/store';
+import { GeminiService } from '../../services/gemini';
 
 interface VoiceInputButtonProps {
   /**
@@ -25,9 +26,9 @@ interface VoiceInputButtonProps {
    */
   className?: string;
   /**
-   * BCP 47 language tag (default 'en-US', e.g. 'en-PK' or 'ur-PK')
+   * Optional prompt hint for Gemini 3.5 transcription
    */
-  lang?: string;
+  promptHint?: string;
 }
 
 export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
@@ -36,146 +37,149 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
   label,
   size = 'sm',
   className = '',
-  lang = 'en-US',
+  promptHint,
 }) => {
-  const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(true);
-  const [interimText, setInterimText] = useState('');
-  const recognitionRef = useRef<any>(null);
-  const baseValueRef = useRef<string>(currentValue);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const mimeTypeRef = useRef<string>('audio/webm');
 
-  // Keep track of baseValue when starting recording
-  useEffect(() => {
-    if (!isListening) {
-      baseValueRef.current = currentValue;
-    }
-  }, [currentValue, isListening]);
+  const startRecording = async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Microphone recording is not supported in this browser.');
+      }
 
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      chunksRef.current = [];
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      streamRef.current = stream;
 
-    if (!SpeechRecognition) {
-      setIsSupported(false);
-    }
-  }, []);
+      let mime = 'audio/webm';
+      if (typeof MediaRecorder.isTypeSupported === 'function') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          mime = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          mime = 'audio/mp4';
+        }
+      }
+      mimeTypeRef.current = mime;
 
-  const startListening = () => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recorder = new MediaRecorder(stream, { mimeType: mime });
+      mediaRecorderRef.current = recorder;
 
-    if (!SpeechRecognition) {
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.start(250);
+      setIsRecording(true);
+
       store.addToast(
-        'Speech Recognition Unavailable',
-        'Your current browser does not support the Web Speech API. Please use Google Chrome, Microsoft Edge, or Apple Safari.',
-        'warning',
-        'Doctor Workspace'
+        'Voice Dictation Active',
+        'Recording audio for Gemini 3.5 Transcribe. Click again when finished speaking.',
+        'info',
+        'Dictation'
       );
+    } catch (err: any) {
+      console.error('Microphone recording error:', err);
+      let msg = 'Failed to access microphone.';
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        msg = 'Microphone permission was denied. Please allow microphone access in your browser.';
+      } else if (err.message) {
+        msg = err.message;
+      }
+      store.addToast('Microphone Error', msg, 'warning', 'Dictation');
+      setIsRecording(false);
+    }
+  };
+
+  const stopRecordingAndTranscribe = async () => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === 'inactive') {
+      setIsRecording(false);
       return;
     }
 
+    setIsRecording(false);
+    setIsTranscribing(true);
+
     try {
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
-
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = lang;
-
-      baseValueRef.current = currentValue;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        setInterimText('');
-        store.addToast(
-          'Voice Dictation Active',
-          'Listening... Speak clearly into your microphone.',
-          'info',
-          'Doctor Workspace'
+      const base64Audio = await new Promise<string>((resolve, reject) => {
+        recorder.addEventListener(
+          'stop',
+          () => {
+            const blob = new Blob(chunksRef.current, { type: mimeTypeRef.current });
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.onerror = () => reject(new Error('Failed to read audio blob'));
+            reader.readAsDataURL(blob);
+          },
+          { once: true }
         );
-      };
 
-      recognition.onresult = (event: any) => {
-        let finalChunk = '';
-        let currentInterim = '';
-
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          const text = result[0].transcript;
-          if (result.isFinal) {
-            finalChunk += text;
-          } else {
-            currentInterim += text;
-          }
+        recorder.stop();
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop());
+          streamRef.current = null;
         }
+      });
 
-        if (finalChunk) {
-          const prefix = baseValueRef.current ? baseValueRef.current.trim() + ' ' : '';
-          const updated = prefix + finalChunk.trim();
-          baseValueRef.current = updated;
-          onTranscript(updated);
-          setInterimText('');
-        } else if (currentInterim) {
-          setInterimText(currentInterim);
-          const prefix = baseValueRef.current ? baseValueRef.current.trim() + ' ' : '';
-          onTranscript(prefix + currentInterim);
-        }
-      };
+      // Call Gemini 3.5 Transcribe API
+      const result = await GeminiService.transcribeAudio({
+        audioBase64: base64Audio,
+        mimeType: mimeTypeRef.current,
+        prompt:
+          promptHint ||
+          'Transcribe this medical or clinical voice dictation accurately. Capitalize medications, clinical terms, and dosages correctly.',
+      });
 
-      recognition.onerror = (event: any) => {
-        console.warn('Speech recognition error:', event.error);
-        setIsListening(false);
-        setInterimText('');
-
-        if (event.error === 'not-allowed') {
-          store.addToast(
-            'Microphone Access Denied',
-            'Please grant microphone permission in your browser URL bar to use voice dictation.',
-            'warning',
-            'Doctor Workspace'
-          );
-        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-          store.addToast(
-            'Voice Input Error',
-            `Dictation stopped: ${event.error}`,
-            'warning',
-            'Doctor Workspace'
-          );
-        }
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-        setInterimText('');
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.error('Error starting speech recognition:', err);
-      setIsListening(false);
-    }
-  };
-
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {
-        // ignore
+      if (result.transcription) {
+        const prefix = currentValue ? currentValue.trim() + ' ' : '';
+        const updated = prefix + result.transcription.trim();
+        onTranscript(updated);
+        store.addToast(
+          'Transcription Complete',
+          `Transcribed with ${result.model}`,
+          'success',
+          'Dictation'
+        );
+      } else {
+        store.addToast(
+          'No Speech Detected',
+          'No audible speech was recognized in the audio clip.',
+          'warning',
+          'Dictation'
+        );
       }
+    } catch (err: any) {
+      console.error('Transcription error:', err);
+      store.addToast(
+        'Transcription Error',
+        err.message || 'Failed to transcribe audio with Gemini 3.5.',
+        'warning',
+        'Dictation'
+      );
+    } finally {
+      setIsTranscribing(false);
     }
-    setIsListening(false);
-    setInterimText('');
   };
 
-  const toggleVoice = () => {
-    if (isListening) {
-      stopListening();
+  const toggleRecording = () => {
+    if (isTranscribing) return;
+    if (isRecording) {
+      stopRecordingAndTranscribe();
     } else {
-      startListening();
+      startRecording();
     }
   };
 
@@ -189,44 +193,52 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
     <div className={`inline-flex items-center gap-1.5 ${className}`}>
       <button
         type="button"
-        onClick={toggleVoice}
+        onClick={toggleRecording}
+        disabled={isTranscribing}
         title={
-          isListening
-            ? 'Click to stop voice dictation'
-            : isSupported
-            ? 'Click to start hands-free voice dictation (Speech-to-Text)'
-            : 'Web Speech API not supported in this browser'
+          isRecording
+            ? 'Click to stop and transcribe with Gemini 3.5 Transcribe'
+            : isTranscribing
+            ? 'Transcribing audio...'
+            : 'Click to record voice dictation (powered by gemini-3.5-transcribe)'
         }
-        className={`inline-flex items-center gap-1.5 font-bold rounded-lg transition-all shadow-2xs select-none active:scale-95 ${
+        className={`inline-flex items-center gap-1.5 font-bold rounded-lg transition-all shadow-2xs select-none active:scale-95 cursor-pointer ${
           sizeClasses[size]
         } ${
-          isListening
+          isRecording
             ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse ring-2 ring-rose-400/50'
+            : isTranscribing
+            ? 'bg-teal-100 text-teal-800 border border-teal-300'
             : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300/80 hover:border-emerald-400'
         }`}
       >
-        {isListening ? (
+        {isRecording ? (
           <>
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-200 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
             </span>
             <Mic className="w-3.5 h-3.5 text-white" />
-            <span>{label || 'Listening... (Stop)'}</span>
+            <span>{label || 'Recording... (Stop)'}</span>
             <StopCircle className="w-3.5 h-3.5 ml-0.5 text-rose-100" />
+          </>
+        ) : isTranscribing ? (
+          <>
+            <Loader2 className="w-3.5 h-3.5 text-teal-700 animate-spin" />
+            <span>Transcribing...</span>
           </>
         ) : (
           <>
             <Mic className="w-3.5 h-3.5 text-emerald-600" />
-            <span>{label || 'Voice Input'}</span>
+            <span>{label || 'Voice Dictate'}</span>
             <Sparkles className="w-3 h-3 text-emerald-500/80" />
           </>
         )}
       </button>
 
-      {isListening && (
+      {isRecording && (
         <span className="text-[10px] text-rose-600 font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 animate-pulse hidden sm:inline-block">
-          🎙️ Speak into microphone...
+          🎙️ Recording for Gemini 3.5...
         </span>
       )}
     </div>

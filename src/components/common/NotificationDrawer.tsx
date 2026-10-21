@@ -109,13 +109,13 @@ export const NotificationDrawer: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                toasts.map((toast) => {
+                toasts.map((toast, idx) => {
                   const isSuccess = toast.type === 'success';
                   const isWarning = toast.type === 'warning';
 
                   return (
                     <div
-                      key={toast.id}
+                      key={`${toast.id}-${idx}`}
                       className={`p-3.5 rounded-2xl border shadow-xs transition-all relative ${
                         isSuccess
                           ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'

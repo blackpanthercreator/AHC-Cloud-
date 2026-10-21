@@ -22,13 +22,13 @@ export const ToastContainer: React.FC = () => {
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
-      {activeToasts.map((toast) => {
+      {activeToasts.map((toast, idx) => {
         const isSuccess = toast.type === 'success';
         const isWarning = toast.type === 'warning';
 
         return (
           <div
-            key={toast.id}
+            key={`${toast.id}-${idx}`}
             className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl shadow-xl border backdrop-blur-md transition-all duration-300 animate-slide-up ${
               isSuccess
                 ? 'bg-emerald-900/95 border-emerald-700 text-emerald-50'

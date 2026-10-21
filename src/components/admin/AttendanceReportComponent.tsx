@@ -186,8 +186,8 @@ export const AttendanceReportComponent: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filteredStaff.map(({ staff, record, status }) => (
-              <tr key={staff.id} className="hover:bg-slate-50/80">
+            {filteredStaff.map(({ staff, record, status }, idx) => (
+              <tr key={`${staff.id}-${idx}`} className="hover:bg-slate-50/80">
                 <td className="p-3">
                   <div className="font-bold text-slate-900">{staff.name}</div>
                   <div className="text-[10px] text-slate-400 font-mono">{staff.username}</div>

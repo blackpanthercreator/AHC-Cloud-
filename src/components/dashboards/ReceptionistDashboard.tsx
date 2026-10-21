@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StaffUser, Patient, Token, HomeNursingBooking, Prescription, PatientBill, BillItem } from '../../types';
-import { store } from '../../services/store';
+import { store, deduplicateById } from '../../services/store';
 import { AttendanceWidget } from '../common/AttendanceWidget';
 import { QRScannerModal } from '../reception/QRScannerModal';
 import { PrintModal } from '../common/PrintModal';
@@ -254,7 +254,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     };
   }, []);
 
-  const doctorsList = staff.filter((s) => s.role === 'doctor');
+  const doctorsList = deduplicateById(staff.filter((s) => s.role === 'doctor'));
 
   // Handle Register Patient
   const handleRegisterPatient = (e: React.FormEvent) => {
@@ -631,8 +631,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500"
                   >
                     <option value="">-- Choose Registered Patient --</option>
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
+                    {patients.map((p, idx) => (
+                      <option key={`${p.id}-${idx}`} value={p.id}>
                         {p.name} ({p.id}) - {p.phone}
                       </option>
                     ))}
@@ -650,8 +650,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500"
                   >
                     <option value="">-- Choose Specialist Doctor --</option>
-                    {doctorsList.map((d) => (
-                      <option key={d.id} value={d.id}>
+                    {doctorsList.map((d, idx) => (
+                      <option key={`${d.id}-${idx}`} value={d.id}>
                         {d.name} ({d.specialty || d.department})
                       </option>
                     ))}
@@ -727,9 +727,9 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
             </h4>
 
             <div className="space-y-3 max-h-[420px] overflow-y-auto">
-              {tokens.map((token) => (
+              {tokens.map((token, idx) => (
                 <div
-                  key={token.id}
+                  key={`${token.id}-${idx}`}
                   className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs"
                 >
                   <div>
@@ -1062,8 +1062,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
                     <option value="">-- Select Registered Patient --</option>
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
+                    {patients.map((p, idx) => (
+                      <option key={`${p.id}-${idx}`} value={p.id}>
                         {p.name} ({p.mrNumber || p.id}) {p.fatherName ? `s/o ${p.fatherName}` : ''} - Phone: {p.phone}
                       </option>
                     ))}
@@ -1093,8 +1093,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
                     <option value="">-- General OPD / No Doctor Selected --</option>
-                    {doctorsList.map((doc) => (
-                      <option key={doc.id} value={doc.id}>
+                    {doctorsList.map((doc, idx) => (
+                      <option key={`${doc.id}-${idx}`} value={doc.id}>
                         {doc.name} ({doc.department || 'General'})
                       </option>
                     ))}
@@ -1220,7 +1220,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {billForm.items.map((item, index) => (
-                        <tr key={item.id}>
+                        <tr key={`${item.id}-${index}`}>
                           <td className="p-3 text-center font-mono text-slate-400">{index + 1}</td>
                           <td className="p-3">
                             <input
@@ -1476,8 +1476,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                         b.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         b.patientId.toLowerCase().includes(searchQuery.toLowerCase())
                     )
-                    .map((b) => (
-                      <tr key={b.id} className="hover:bg-slate-50">
+                    .map((b, idx) => (
+                      <tr key={`${b.id}-${idx}`} className="hover:bg-slate-50">
                         <td className="p-3 font-mono font-bold text-rose-700">
                           {b.billNumber}
                           <span className="block text-[10px] text-slate-500 font-sans font-normal">
@@ -1573,8 +1573,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredPatients.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
+                {filteredPatients.map((p, idx) => (
+                  <tr key={`${p.id}-${idx}`} className="hover:bg-slate-50">
                     <td className="p-3 font-mono font-bold text-teal-800">{p.id}</td>
                     <td className="p-3 font-bold text-slate-900">
                       <div className="flex items-center gap-2.5">
@@ -1637,13 +1637,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
           <h3 className="font-extrabold text-slate-900 text-base">Real-Time Doctor Queue Tracker</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {doctorsList.map((doc) => {
+            {doctorsList.map((doc, idx) => {
               const docTokens = tokens.filter((t) => t.doctorId === doc.id);
               const serving = docTokens.find((t) => t.queueStatus === 'in_consultation');
               const waiting = docTokens.filter((t) => t.queueStatus === 'waiting');
 
               return (
-                <div key={doc.id} className="border border-slate-200 rounded-2xl p-5 bg-slate-50/50">
+                <div key={`${doc.id}-${idx}`} className="border border-slate-200 rounded-2xl p-5 bg-slate-50/50">
                   <div className="flex justify-between items-center border-b pb-3 mb-3">
                     <div>
                       <h4 className="font-extrabold text-slate-900 text-sm">{doc.name}</h4>
@@ -1671,8 +1671,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                     {waiting.length === 0 ? (
                       <p className="text-xs text-slate-400">Queue is clear.</p>
                     ) : (
-                      waiting.map((t) => (
-                        <div key={t.id} className="flex justify-between text-xs bg-white p-2 rounded-lg border font-mono">
+                      waiting.map((t, idx) => (
+                        <div key={`${t.id}-${idx}`} className="flex justify-between text-xs bg-white p-2 rounded-lg border font-mono">
                           <span className="font-bold text-slate-800">{t.tokenNumber} - {t.patientName}</span>
                           <span className="text-slate-400 text-[10px]">{new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
@@ -1703,13 +1703,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {doctorsList.map((doc) => {
+            {doctorsList.map((doc, idx) => {
               const servingToken = tokens.find(
                 (t) => t.doctorId === doc.id && t.queueStatus === 'in_consultation'
               );
 
               return (
-                <div key={doc.id} className="bg-slate-800/80 border border-slate-700 p-6 rounded-2xl flex flex-col justify-between">
+                <div key={`${doc.id}-${idx}`} className="bg-slate-800/80 border border-slate-700 p-6 rounded-2xl flex flex-col justify-between">
                   <div>
                     <span className="text-xs font-bold text-teal-400 uppercase tracking-widest block">
                       {doc.department}
@@ -1837,8 +1837,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
               Existing Home Nursing Bookings ({nursingBookings.length})
             </h3>
             <div className="space-y-3">
-              {nursingBookings.map((nb) => (
-                <div key={nb.id} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
+              {nursingBookings.map((nb, idx) => (
+                <div key={`${nb.id}-${idx}`} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
                   <div className="flex justify-between font-bold text-slate-900">
                     <span>{nb.patientName} ({nb.phone})</span>
                     <span className="font-mono text-teal-800">{nb.id}</span>
@@ -1918,11 +1918,11 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                           rx.doctorName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           rx.patientId.toLowerCase().includes(searchQuery.toLowerCase())
                       )
-                      .map((rx) => {
+                      .map((rx, idx) => {
                         const patient = patients.find((p) => p.id === rx.patientId) || null;
 
                         return (
-                          <tr key={rx.id} className="hover:bg-slate-50 transition-colors">
+                          <tr key={`${rx.id}-${idx}`} className="hover:bg-slate-50 transition-colors">
                             <td className="p-3">
                               <span className="font-mono font-bold text-sky-700 block">{rx.id}</span>
                               <span className="text-[10px] text-slate-400 block">{rx.date}</span>

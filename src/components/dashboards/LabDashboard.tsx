@@ -117,9 +117,9 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
             {pendingOrders.length === 0 ? (
               <p className="text-xs text-slate-400 italic">No pending lab test orders.</p>
             ) : (
-              pendingOrders.map((order) => (
+              pendingOrders.map((order, idx) => (
                 <div
-                  key={order.id}
+                  key={`${order.id}-${idx}`}
                   className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs"
                 >
                   <div>
@@ -159,9 +159,9 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
             {completedOrders.length === 0 ? (
               <p className="text-xs text-slate-400 italic">No completed lab reports available.</p>
             ) : (
-              completedOrders.map((order) => (
+              completedOrders.map((order, idx) => (
                 <div
-                  key={order.id}
+                  key={`${order.id}-${idx}`}
                   className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs"
                 >
                   <div>

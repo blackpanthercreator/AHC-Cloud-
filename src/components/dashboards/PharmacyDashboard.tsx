@@ -500,7 +500,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
 
                       return (
                         <tr
-                          key={med.id}
+                          key={`${med.id}-${index}`}
                           className={`transition-colors ${
                             isExpired
                               ? 'bg-red-100/80 hover:bg-red-200/90 border-l-4 border-l-red-700'
@@ -649,8 +649,8 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
               {pendingDispense.length === 0 ? (
                 <p className="text-xs text-slate-400 italic py-6 text-center">No pending prescriptions in dispensing queue.</p>
               ) : (
-                pendingDispense.map((rx) => (
-                  <div key={rx.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
+                pendingDispense.map((rx, idx) => (
+                  <div key={`${rx.id}-${idx}`} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
                     <div className="flex justify-between items-start">
                       <div>
                         <span className="font-mono font-bold text-teal-800 text-xs">{rx.id}</span>
@@ -694,8 +694,8 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
               {dispensedArchive.length === 0 ? (
                 <p className="text-xs text-slate-400 italic py-6 text-center">No dispensed prescriptions yet.</p>
               ) : (
-                dispensedArchive.map((rx) => (
-                  <div key={rx.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between text-xs">
+                dispensedArchive.map((rx, idx) => (
+                  <div key={`${rx.id}-${idx}`} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between text-xs">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-teal-800">{rx.id}</span>
@@ -973,7 +973,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                   </thead>
                   <tbody>
                     {medicines.map((med, index) => (
-                      <tr key={med.id} className="border-b border-slate-400">
+                      <tr key={`${med.id}-${index}`} className="border-b border-slate-400">
                         <td className="p-2 border border-slate-800 text-center font-bold">{med.sNo || index + 1}.</td>
                         <td className="p-2 border border-slate-800 font-extrabold text-slate-900">{med.name}</td>
                         <td className="p-2 border border-slate-800 font-medium text-slate-800">{med.salt}</td>

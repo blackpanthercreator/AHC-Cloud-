@@ -734,7 +734,7 @@ const AlShaafiPrescriptionPrintout: React.FC<{
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     {prescription.medicines.map((med, idx) => (
                       <div
-                        key={med.id || idx}
+                        key={`${med.id || 'med'}-${idx}`}
                         className="bg-transparent p-1.5 px-2 text-[11px] leading-snug flex flex-col justify-between border-b border-slate-200/80"
                       >
                         <div className="font-black text-black flex items-start gap-1">
@@ -763,7 +763,7 @@ const AlShaafiPrescriptionPrintout: React.FC<{
                   <div className="space-y-2 pt-1">
                     {prescription.medicines.map((med, idx) => (
                       <div
-                        key={med.id || idx}
+                        key={`${med.id || 'med'}-${idx}`}
                         className={`bg-transparent text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-200/80 pb-2 ${
                           medCount <= 2
                             ? 'p-2 text-sm'
@@ -1313,7 +1313,7 @@ const BillInvoicePrintout: React.FC<{
               </thead>
               <tbody className={`divide-y ${isMonochrome ? 'divide-slate-300' : 'divide-red-200/80'}`}>
                 {bill.items.map((item, idx) => (
-                  <tr key={item.id || idx} className="border-b border-dashed border-red-200/60 font-bold text-black">
+                  <tr key={`${item.id || 'item'}-${idx}`} className="border-b border-dashed border-red-200/60 font-bold text-black">
                     <td className="py-2.5 px-3 text-center font-bold text-black">{idx + 1}</td>
                     <td className="py-2.5 px-3 font-bold text-black">{item.description}</td>
                     <td className="py-2.5 px-3 text-center font-mono font-bold text-black">{item.unitPrice.toLocaleString()}</td>
