@@ -134,21 +134,17 @@ export const MedicalRecordPrintModal: React.FC<MedicalRecordPrintModalProps> = (
 
   const handleSaveToArchive = () => {
     try {
+      const printableElement = document.getElementById('printable-medical-record-content');
+      const html = printableElement ? printableElement.innerHTML : `<div>Medical Record for ${patient.name}</div>`;
       store.addSavedDocument({
         title: `Medical Record - ${patient.name} (${patient.id})`,
         category: 'Clinical Summary',
-        documentType: 'medical_record',
-        patientId: patient.id,
         patientName: patient.name,
         doctorName: prescriptions[0]?.doctorName || 'Medical Board',
-        referenceNumber: `MRD-${patient.id}-${Date.now().toString().slice(-4)}`,
-        fileContent: JSON.stringify({
-          patient,
-          prescriptionsCount: prescriptions.length,
-          labsCount: labOrders.length,
-          tokensCount: tokens.length,
-          generatedAt: new Date().toISOString(),
-        }),
+        savedBy: currentUser?.name || 'Medical Records',
+        contentHtml: html,
+        summaryText: `Patient dossier: ${prescriptions.length} prescriptions, ${labOrders.length} lab orders, ${tokens.length} OPD visits.`,
+        fileSize: `${Math.max(1, Math.round(html.length / 1024))} KB`,
       });
       setSavedSuccess(true);
       store.addToast(

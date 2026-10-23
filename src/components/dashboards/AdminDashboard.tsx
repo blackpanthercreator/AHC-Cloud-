@@ -7,6 +7,7 @@ import { SavedDocumentsArchive } from '../common/SavedDocumentsArchive';
 import { ProfilePhotoModal } from '../common/ProfilePhotoModal';
 import { ActivitiesExplorerComponent } from '../admin/ActivitiesExplorerComponent';
 import { PatientBookingsComponent } from '../admin/PatientBookingsComponent';
+import { HospitalFinancialsComponent } from '../admin/HospitalFinancialsComponent';
 import {
   ShieldCheck,
   UserPlus,
@@ -50,7 +51,7 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState<
-    'activities' | 'bookings' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings'
+    'activities' | 'bookings' | 'financials' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings'
   >('activities');
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [settings, setSettings] = useState<HospitalSettings>(store.getSettings());
@@ -172,7 +173,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
   };
 
   const tokens = store.getTokens();
-  const totalRevenue = tokens.reduce((acc, t) => acc + t.netFee, 0);
+  const financials = store.getRealtimeFinancials();
+  const totalRevenue = financials.totalEarnings;
 
   return (
     <div className="space-y-6">
@@ -193,6 +195,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+          <button
+            onClick={() => setActiveTab('financials')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'financials'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <DollarSign className="w-3.5 h-3.5" />
+            <span>Earnings & Expenses</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+              activeTab === 'financials' ? 'bg-emerald-800 text-emerald-100' : 'bg-emerald-100 text-emerald-800'
+            }`}>
+              Rs. {financials.todayEarnings.toLocaleString()}
+            </span>
+          </button>
+
           <button
             onClick={() => setActiveTab('activities')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -287,6 +306,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
           </button>
         </div>
       </div>
+
+      {/* Tab: Real-Time Earnings, Daily/Monthly Breakdown & Hospital Expenses (Admin Only) */}
+      {activeTab === 'financials' && <HospitalFinancialsComponent currentUser={currentUser} />}
 
       {/* Tab: Activities & Audit Trail */}
       {activeTab === 'activities' && <ActivitiesExplorerComponent />}
@@ -493,20 +515,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
       {/* Tab 3: Analytics */}
       {activeTab === 'analytics' && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <h3 className="font-extrabold text-slate-900 text-base">High-Level Analytics & Footfall</h3>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-base">Hospital Analytics & Financial Performance</h3>
+              <p className="text-xs text-slate-500">Live synchronized overview of hospital patient flow, real-time earnings, and expenses</p>
+            </div>
+            <button
+              onClick={() => setActiveTab('financials')}
+              className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-xs"
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span>Open Detailed Earnings & Expenses</span>
+            </button>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div className="bg-teal-50 border border-teal-200 p-4 rounded-xl">
-              <span className="text-[10px] font-bold uppercase text-teal-800 block">Total Revenue Collected</span>
-              <span className="text-3xl font-black font-mono text-teal-900">Rs. {totalRevenue}</span>
+              <span className="text-[10px] font-bold uppercase text-teal-800 block">Total Real-Time Earnings</span>
+              <span className="text-2xl font-black font-mono text-teal-900">Rs. {financials.totalEarnings.toLocaleString()}</span>
+              <span className="text-[10px] text-teal-700 block mt-1">Today: Rs. {financials.todayEarnings.toLocaleString()}</span>
+            </div>
+            <div className="bg-rose-50 border border-rose-200 p-4 rounded-xl">
+              <span className="text-[10px] font-bold uppercase text-rose-800 block">Total Hospital Expenses</span>
+              <span className="text-2xl font-black font-mono text-rose-900">Rs. {financials.totalExpenses.toLocaleString()}</span>
+              <span className="text-[10px] text-rose-700 block mt-1">Today: Rs. {financials.todayExpenses.toLocaleString()}</span>
+            </div>
+            <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-xl">
+              <span className="text-[10px] font-bold uppercase text-indigo-800 block">Net Hospital Profit</span>
+              <span className={`text-2xl font-black font-mono ${financials.totalNetProfit >= 0 ? 'text-indigo-900' : 'text-rose-700'}`}>
+                Rs. {financials.totalNetProfit.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-indigo-700 block mt-1">Month: Rs. {financials.monthlyNetProfit.toLocaleString()}</span>
             </div>
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-slate-500 block">Patient Footfall</span>
-              <span className="text-3xl font-black font-mono text-slate-900">{tokens.length} Patients</span>
-            </div>
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">Registered Staff</span>
-              <span className="text-3xl font-black font-mono text-slate-900">{staffList.length}</span>
+              <span className="text-2xl font-black font-mono text-slate-900">{tokens.length} Patients</span>
+              <span className="text-[10px] text-slate-500 block mt-1">Registered Staff: {staffList.length}</span>
             </div>
           </div>
         </div>

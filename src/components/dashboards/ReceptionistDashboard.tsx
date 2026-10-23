@@ -254,7 +254,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     };
   }, []);
 
-  const doctorsList = deduplicateById(staff.filter((s) => s.role === 'doctor'));
+  const doctorsList: StaffUser[] = deduplicateById<StaffUser>(staff.filter((s) => s.role === 'doctor'));
 
   // Handle Register Patient
   const handleRegisterPatient = (e: React.FormEvent) => {
@@ -416,7 +416,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       p.phone.includes(searchQuery)
   );
 
-  const todayRevenue = tokens.reduce((sum, t) => sum + t.netFee, 0);
+  const financials = store.getRealtimeFinancials();
+  const todayRevenue = financials.todayEarnings;
 
   return (
     <div className="space-y-6">

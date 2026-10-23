@@ -29,110 +29,58 @@ import {
   PatientBill,
   BillItem,
   ActivityLog,
+  HospitalExpense,
+  DailyEarningBreakdown,
+  MonthlyEarningBreakdown,
 } from '../types';
 import { numberToWordsPKR } from './billingUtils';
 
-export const INITIAL_BILLS: PatientBill[] = [
+// Clean Real-Time Bills initialization (previous mock earning 18000 removed)
+export const INITIAL_BILLS: PatientBill[] = [];
+
+// Initial Hospital Expenses (Admin-only ledger)
+export const INITIAL_EXPENSES: HospitalExpense[] = [
   {
-    id: 'BILL-1000',
-    billNumber: 'AHC-2026-07120',
-    invoiceNo: 'AHC-2026-07120',
-    receiptNo: 'RCP-2026-07120',
-    mrNumber: 'MR-000678',
-    patientId: 'PAT-1000',
-    patientName: 'QASIM',
-    fatherName: 'Ahmed Hammad',
-    patientPhone: '—',
-    patientAge: '—',
-    patientGender: '—',
-    date: '2026-08-26',
-    serviceName: 'SpeeCh Therapy Sessions',
-    servicePeriod: '12 Days',
-    serviceDescription: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
-    items: [
-      { id: '1', description: 'SpeeCh Therapy Sessions', category: 'Procedure', unitPrice: 1500, quantity: 12, total: 18000 },
-    ],
-    subtotal: 18000,
-    discount: 0,
-    tax: 0,
-    grandTotal: 18000,
-    amountPaid: 18000,
-    balanceDue: 0,
-    paymentMode: 'Cash',
-    paymentStatus: 'Paid',
-    generatedBy: 'Gulab Khan',
-    notes: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
-    amountInWords: 'Eighteen Thousand Only',
-    createdAt: '2026-08-26T09:30:00.000Z',
-  },
-  {
-    id: 'BILL-1001',
-    billNumber: 'AHC-2026-08921',
-    invoiceNo: 'AHC-2026-08921',
-    receiptNo: 'RCP-2026-08921',
-    mrNumber: 'MR-001001',
-    patientId: 'PAT-1001',
-    patientName: 'Muhammad Ali',
-    fatherName: 'Tariq Ali',
-    patientPhone: '03001234567',
-    patientAge: 34,
-    patientGender: 'Male',
-    doctorName: 'Dr. Farrukh',
-    department: 'Pediatrics',
+    id: 'EXP-1001',
+    title: 'Hospital Electricity Bill (LESCO)',
+    category: 'utilities',
+    amount: 14500,
     date: new Date().toISOString().split('T')[0],
-    items: [
-      { id: '1', description: 'OPD Doctor Consultation Fee', category: 'Consultation', unitPrice: 2000, quantity: 1, total: 2000 },
-      { id: '2', description: 'Complete Blood Count (CBC)', category: 'Lab Test', unitPrice: 850, quantity: 1, total: 850 },
-    ],
-    subtotal: 2850,
-    discount: 150,
-    tax: 0,
-    grandTotal: 2700,
-    amountPaid: 2700,
-    balanceDue: 0,
-    paymentMode: 'Cash',
-    paymentStatus: 'Paid',
-    generatedBy: 'Gulab Khan',
-    notes: 'Paid in full at reception counter.',
-    amountInWords: 'Two Thousand Seven Hundred Only',
+    paidTo: 'LESCO Lahore Electric',
+    paymentMode: 'Online',
+    voucherNumber: 'VCH-2026-001',
+    addedBy: 'Gulab Khan',
+    notes: 'Commercial monthly electricity unit consumption',
     createdAt: new Date().toISOString(),
   },
   {
-    id: 'BILL-1002',
-    billNumber: 'AHC-2026-08922',
-    invoiceNo: 'AHC-2026-08922',
-    receiptNo: 'RCP-2026-08922',
-    mrNumber: 'MR-001002',
-    patientId: 'PAT-1002',
-    patientName: 'Ayesha Bibi',
-    fatherName: 'Muhammad Aslam',
-    patientPhone: '03219876543',
-    patientAge: 8,
-    patientGender: 'Female',
-    doctorName: 'Dr. Umair',
-    department: 'ENT',
+    id: 'EXP-1002',
+    title: 'Oxygen Cylinders Refill (2x Units)',
+    category: 'medical_supplies',
+    amount: 6000,
     date: new Date().toISOString().split('T')[0],
-    items: [
-      { id: '1', description: 'ENT Specialist Consultation Fee', category: 'Consultation', unitPrice: 2000, quantity: 1, total: 2000 },
-      { id: '2', description: 'Ear Examination & Cleaning', category: 'Procedure', unitPrice: 1500, quantity: 1, total: 1500 },
-      { id: '3', description: 'Augmentin 375mg Syrup', category: 'Pharmacy', unitPrice: 450, quantity: 1, total: 450 },
-    ],
-    subtotal: 3950,
-    discount: 200,
-    tax: 0,
-    grandTotal: 3750,
-    amountPaid: 3750,
-    balanceDue: 0,
-    paymentMode: 'Card',
-    paymentStatus: 'Paid',
-    generatedBy: 'Hassan',
-    notes: 'Credit Card payment processed.',
-    amountInWords: 'Three Thousand Seven Hundred Fifty Only',
-    createdAt: new Date().toISOString(),
+    paidTo: 'Pakistan Oxygen Ltd',
+    paymentMode: 'Cash',
+    voucherNumber: 'VCH-2026-002',
+    addedBy: 'Hassan',
+    notes: 'Emergency & OPD backup oxygen cylinders refilled',
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+  },
+  {
+    id: 'EXP-1003',
+    title: 'Disinfectant & Sanitization Supplies',
+    category: 'maintenance',
+    amount: 3200,
+    date: new Date().toISOString().split('T')[0],
+    paidTo: 'CleanCare Supplies',
+    paymentMode: 'Cash',
+    voucherNumber: 'VCH-2026-003',
+    addedBy: 'Gulab Khan',
+    notes: 'Floor cleaner, sterile gloves, and hand sanitizers',
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
   },
 ];
 
-// Pre-configured Staff as explicitly requested by user
 export const INITIAL_STAFF: StaffUser[] = [
   {
     id: 'STF-001',
@@ -758,6 +706,7 @@ class StoreService {
       { key: 'medicines', lsKey: 'ahc_medicines', initial: INITIAL_MEDICINES },
       { key: 'saved_documents', lsKey: 'ahc_saved_documents', initial: INITIAL_SAVED_DOCUMENTS },
       { key: 'bills', lsKey: 'ahc_bills', initial: INITIAL_BILLS },
+      { key: 'expenses', lsKey: 'ahc_expenses', initial: INITIAL_EXPENSES },
       { key: 'activities', lsKey: 'ahc_activities', initial: [] },
     ];
 
@@ -822,6 +771,20 @@ class StoreService {
   private initLocalStorage() {
     if (typeof localStorage === 'undefined') return;
 
+    // Purge previous mock earnings (BILL-1000 with 18000) to ensure 100% real-time accuracy
+    try {
+      const rawBills = localStorage.getItem('ahc_bills');
+      if (rawBills) {
+        const parsed = JSON.parse(rawBills);
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((b) => b.id !== 'BILL-1000' && !b.billNumber?.includes('07120'));
+          if (filtered.length !== parsed.length) {
+            localStorage.setItem('ahc_bills', JSON.stringify(filtered));
+          }
+        }
+      }
+    } catch {}
+
     // Immediately sanitize and deduplicate any previously polluted localStorage keys
     const collectionsToClean = [
       'ahc_tokens',
@@ -830,6 +793,7 @@ class StoreService {
       'ahc_prescriptions',
       'ahc_lab_orders',
       'ahc_bills',
+      'ahc_expenses',
       'ahc_staff',
       'ahc_home_nursing',
       'ahc_medicines',
@@ -1587,6 +1551,407 @@ class StoreService {
     this.addToast('Invoice Deleted', `Removed bill record ${id}`, 'warning', 'Billing');
   }
 
+  // --- Hospital Expenses (Admin Only) ---
+  public getExpenses(): HospitalExpense[] {
+    const raw = localStorage.getItem('ahc_expenses');
+    if (!raw) {
+      localStorage.setItem('ahc_expenses', JSON.stringify(INITIAL_EXPENSES));
+      return INITIAL_EXPENSES;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return deduplicateById(parsed);
+      }
+      return INITIAL_EXPENSES;
+    } catch {
+      return INITIAL_EXPENSES;
+    }
+  }
+
+  public addExpense(
+    expenseData: Omit<HospitalExpense, 'id' | 'createdAt'>
+  ): HospitalExpense {
+    const all = this.getExpenses();
+    const existingIds = new Set(all.map((e) => e.id));
+    let nextNum = 1001 + all.length;
+    let id = `EXP-${nextNum}`;
+    while (existingIds.has(id)) {
+      nextNum++;
+      id = `EXP-${nextNum}`;
+    }
+
+    const newExpense: HospitalExpense = {
+      ...expenseData,
+      id,
+      voucherNumber: expenseData.voucherNumber || `VCH-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`,
+      createdAt: new Date().toISOString(),
+    };
+
+    all.unshift(newExpense);
+    const cleanExpenses = deduplicateById(all);
+    localStorage.setItem('ahc_expenses', JSON.stringify(cleanExpenses));
+    this.syncToFirestore('expenses', cleanExpenses);
+    this.notify();
+
+    this.addToast(
+      'Expense Recorded',
+      `Expense "${newExpense.title}" of Rs. ${newExpense.amount.toLocaleString()} added.`,
+      'info',
+      'Finance'
+    );
+
+    this.logActivity({
+      category: 'expense',
+      title: `Expense Recorded: ${newExpense.title}`,
+      description: `Hospital expense of Rs. ${newExpense.amount.toLocaleString()} (${newExpense.category} - ${newExpense.paidTo}) recorded by ${newExpense.addedBy}. Mode: ${newExpense.paymentMode}`,
+      actor: newExpense.addedBy || 'Hospital Admin',
+      status: 'warning',
+      metadata: { expenseId: newExpense.id, amount: newExpense.amount, category: newExpense.category },
+    });
+
+    return newExpense;
+  }
+
+  public updateExpense(updated: HospitalExpense): void {
+    const all = this.getExpenses().map((e) => (e.id === updated.id ? updated : e));
+    const clean = deduplicateById(all);
+    localStorage.setItem('ahc_expenses', JSON.stringify(clean));
+    this.syncToFirestore('expenses', clean);
+    this.notify();
+    this.addToast('Expense Updated', `Updated expense ${updated.id}`, 'info', 'Finance');
+  }
+
+  public deleteExpense(id: string): void {
+    const all = this.getExpenses().filter((e) => e.id !== id);
+    localStorage.setItem('ahc_expenses', JSON.stringify(all));
+    this.syncToFirestore('expenses', all);
+    this.notify();
+    this.addToast('Expense Removed', `Deleted expense voucher ${id}`, 'warning', 'Finance');
+  }
+
+  // --- Real-Time Financials & Dynamic Earnings Engine ---
+  public getRealtimeFinancials() {
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    const tokens = this.getTokens();
+    const bills = this.getBills();
+    const nursing = this.getHomeNursing();
+    const expenses = this.getExpenses();
+
+    // 1. Today's Real-Time Collections
+    let todayTokensRevenue = 0;
+    let todayTokensCount = 0;
+    tokens.forEach((t) => {
+      const tokenDate = (t.createdAt || '').split('T')[0];
+      if (tokenDate === todayStr && t.isPaid !== false) {
+        todayTokensRevenue += (t.netFee || 0);
+        todayTokensCount++;
+      }
+    });
+
+    let todayBillsRevenue = 0;
+    let todayBillsCount = 0;
+    bills.forEach((b) => {
+      const billDate = (b.date || b.createdAt || '').split('T')[0];
+      if (billDate === todayStr && (b.paymentStatus === 'Paid' || b.paymentStatus === 'Partial')) {
+        todayBillsRevenue += (b.amountPaid || b.grandTotal || 0);
+        todayBillsCount++;
+      }
+    });
+
+    let todayNursingRevenue = 0;
+    let todayNursingCount = 0;
+    nursing.forEach((h) => {
+      const nursingDate = (h.preferredDate || h.createdAt || '').split('T')[0];
+      if (nursingDate === todayStr && h.status === 'completed') {
+        todayNursingRevenue += (h.fee || 0);
+        todayNursingCount++;
+      }
+    });
+
+    const todayEarnings = todayTokensRevenue + todayBillsRevenue + todayNursingRevenue;
+
+    // Today's expenses
+    let todayExpenses = 0;
+    expenses.forEach((e) => {
+      const expDate = (e.date || e.createdAt || '').split('T')[0];
+      if (expDate === todayStr) {
+        todayExpenses += (e.amount || 0);
+      }
+    });
+
+    const todayNetProfit = todayEarnings - todayExpenses;
+
+    // 2. This Month's Real-Time Collections
+    let monthlyTokensRevenue = 0;
+    tokens.forEach((t) => {
+      const tokenMonth = (t.createdAt || '').slice(0, 7);
+      if (tokenMonth === currentMonthKey && t.isPaid !== false) {
+        monthlyTokensRevenue += (t.netFee || 0);
+      }
+    });
+
+    let monthlyBillsRevenue = 0;
+    bills.forEach((b) => {
+      const billMonth = (b.date || b.createdAt || '').slice(0, 7);
+      if (billMonth === currentMonthKey && (b.paymentStatus === 'Paid' || b.paymentStatus === 'Partial')) {
+        monthlyBillsRevenue += (b.amountPaid || b.grandTotal || 0);
+      }
+    });
+
+    let monthlyNursingRevenue = 0;
+    nursing.forEach((h) => {
+      const nursingMonth = (h.preferredDate || h.createdAt || '').slice(0, 7);
+      if (nursingMonth === currentMonthKey && h.status === 'completed') {
+        monthlyNursingRevenue += (h.fee || 0);
+      }
+    });
+
+    const monthlyEarnings = monthlyTokensRevenue + monthlyBillsRevenue + monthlyNursingRevenue;
+
+    let monthlyExpenses = 0;
+    expenses.forEach((e) => {
+      const expMonth = (e.date || e.createdAt || '').slice(0, 7);
+      if (expMonth === currentMonthKey) {
+        monthlyExpenses += (e.amount || 0);
+      }
+    });
+
+    const monthlyNetProfit = monthlyEarnings - monthlyExpenses;
+
+    // 3. All-Time Collections
+    let totalTokensRevenue = tokens.reduce((sum, t) => sum + (t.isPaid !== false ? (t.netFee || 0) : 0), 0);
+    let totalBillsRevenue = bills.reduce((sum, b) => sum + ((b.paymentStatus === 'Paid' || b.paymentStatus === 'Partial') ? (b.amountPaid || b.grandTotal || 0) : 0), 0);
+    let totalNursingRevenue = nursing.reduce((sum, h) => sum + (h.status === 'completed' ? (h.fee || 0) : 0), 0);
+    const totalEarnings = totalTokensRevenue + totalBillsRevenue + totalNursingRevenue;
+    const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const totalNetProfit = totalEarnings - totalExpenses;
+
+    // 4. Daily-by-Daily Breakdown Map
+    const dailyMap = new Map<string, {
+      tokensRev: number;
+      tokensCount: number;
+      billsRev: number;
+      billsCount: number;
+      nursingRev: number;
+      nursingCount: number;
+      expenses: number;
+    }>();
+
+    const getDailyEntry = (date: string) => {
+      if (!dailyMap.has(date)) {
+        dailyMap.set(date, {
+          tokensRev: 0,
+          tokensCount: 0,
+          billsRev: 0,
+          billsCount: 0,
+          nursingRev: 0,
+          nursingCount: 0,
+          expenses: 0,
+        });
+      }
+      return dailyMap.get(date)!;
+    };
+
+    // Ensure today is in list
+    getDailyEntry(todayStr);
+
+    tokens.forEach((t) => {
+      const d = (t.createdAt || '').split('T')[0];
+      if (d) {
+        const entry = getDailyEntry(d);
+        if (t.isPaid !== false) {
+          entry.tokensRev += (t.netFee || 0);
+        }
+        entry.tokensCount++;
+      }
+    });
+
+    bills.forEach((b) => {
+      const d = (b.date || b.createdAt || '').split('T')[0];
+      if (d) {
+        const entry = getDailyEntry(d);
+        if (b.paymentStatus === 'Paid' || b.paymentStatus === 'Partial') {
+          entry.billsRev += (b.amountPaid || b.grandTotal || 0);
+        }
+        entry.billsCount++;
+      }
+    });
+
+    nursing.forEach((h) => {
+      const d = (h.preferredDate || h.createdAt || '').split('T')[0];
+      if (d) {
+        const entry = getDailyEntry(d);
+        if (h.status === 'completed') {
+          entry.nursingRev += (h.fee || 0);
+        }
+        entry.nursingCount++;
+      }
+    });
+
+    expenses.forEach((e) => {
+      const d = (e.date || e.createdAt || '').split('T')[0];
+      if (d) {
+        const entry = getDailyEntry(d);
+        entry.expenses += (e.amount || 0);
+      }
+    });
+
+    const dailyBreakdown: DailyEarningBreakdown[] = Array.from(dailyMap.entries())
+      .map(([date, data]) => {
+        const totalEarned = data.tokensRev + data.billsRev + data.nursingRev;
+        const isToday = date === todayStr;
+        const dateObj = new Date(date + 'T12:00:00');
+        const formattedDate = dateObj.toLocaleDateString('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
+        return {
+          date,
+          dateLabel: isToday ? `Today (${formattedDate})` : formattedDate,
+          tokensCount: data.tokensCount,
+          tokensRevenue: data.tokensRev,
+          billsCount: data.billsCount,
+          billsRevenue: data.billsRev,
+          nursingCount: data.nursingCount,
+          nursingRevenue: data.nursingRev,
+          totalEarnings: totalEarned,
+          expenses: data.expenses,
+          netProfit: totalEarned - data.expenses,
+          transactionCount: data.tokensCount + data.billsCount + data.nursingCount,
+        };
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    // 5. Monthly-by-Monthly Breakdown Map
+    const monthlyMap = new Map<string, {
+      tokensRev: number;
+      billsRev: number;
+      nursingRev: number;
+      expenses: number;
+      transactionCount: number;
+    }>();
+
+    const getMonthlyEntry = (monthKey: string) => {
+      if (!monthlyMap.has(monthKey)) {
+        monthlyMap.set(monthKey, {
+          tokensRev: 0,
+          billsRev: 0,
+          nursingRev: 0,
+          expenses: 0,
+          transactionCount: 0,
+        });
+      }
+      return monthlyMap.get(monthKey)!;
+    };
+
+    getMonthlyEntry(currentMonthKey);
+
+    tokens.forEach((t) => {
+      const m = (t.createdAt || '').slice(0, 7);
+      if (m && m.length === 7) {
+        const entry = getMonthlyEntry(m);
+        if (t.isPaid !== false) {
+          entry.tokensRev += (t.netFee || 0);
+        }
+        entry.transactionCount++;
+      }
+    });
+
+    bills.forEach((b) => {
+      const m = (b.date || b.createdAt || '').slice(0, 7);
+      if (m && m.length === 7) {
+        const entry = getMonthlyEntry(m);
+        if (b.paymentStatus === 'Paid' || b.paymentStatus === 'Partial') {
+          entry.billsRev += (b.amountPaid || b.grandTotal || 0);
+        }
+        entry.transactionCount++;
+      }
+    });
+
+    nursing.forEach((h) => {
+      const m = (h.preferredDate || h.createdAt || '').slice(0, 7);
+      if (m && m.length === 7) {
+        const entry = getMonthlyEntry(m);
+        if (h.status === 'completed') {
+          entry.nursingRev += (h.fee || 0);
+        }
+        entry.transactionCount++;
+      }
+    });
+
+    expenses.forEach((e) => {
+      const m = (e.date || e.createdAt || '').slice(0, 7);
+      if (m && m.length === 7) {
+        const entry = getMonthlyEntry(m);
+        entry.expenses += (e.amount || 0);
+      }
+    });
+
+    const monthlyBreakdown: MonthlyEarningBreakdown[] = Array.from(monthlyMap.entries())
+      .map(([monthKey, data]) => {
+        const totalEarned = data.tokensRev + data.billsRev + data.nursingRev;
+        const [yearStr, monthStr] = monthKey.split('-');
+        const dateObj = new Date(Number(yearStr), Number(monthStr) - 1, 1);
+        const monthLabel = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        return {
+          monthKey,
+          monthLabel,
+          totalEarnings: totalEarned,
+          tokensRevenue: data.tokensRev,
+          billsRevenue: data.billsRev,
+          nursingRevenue: data.nursingRev,
+          expenses: data.expenses,
+          netProfit: totalEarned - data.expenses,
+          transactionCount: data.transactionCount,
+        };
+      })
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+
+    // 6. Expense Category Breakdown
+    const categoryExpenses: Record<string, number> = {};
+    expenses.forEach((e) => {
+      categoryExpenses[e.category] = (categoryExpenses[e.category] || 0) + (e.amount || 0);
+    });
+
+    return {
+      todayEarnings,
+      monthlyEarnings,
+      totalEarnings,
+      todayExpenses,
+      monthlyExpenses,
+      totalExpenses,
+      todayNetProfit,
+      monthlyNetProfit,
+      totalNetProfit,
+      todayBreakdown: {
+        tokens: todayTokensRevenue,
+        bills: todayBillsRevenue,
+        nursing: todayNursingRevenue,
+        tokenCount: todayTokensCount,
+        billCount: todayBillsCount,
+        nursingCount: todayNursingCount,
+      },
+      dailyBreakdown,
+      monthlyBreakdown,
+      categoryExpenses,
+    };
+  }
+
+  // Clear previous mock earnings to ensure clean real-time tracking
+  public clearPreviousMockEarnings(): void {
+    const cleanBills = this.getBills().filter((b) => b.id !== 'BILL-1000' && !b.billNumber?.includes('07120'));
+    localStorage.setItem('ahc_bills', JSON.stringify(cleanBills));
+    this.syncToFirestore('bills', cleanBills);
+    this.notify();
+    this.addToast('Real-Time Earnings Reset', 'Purged previous mock bill records. System is now on 100% real-time tracking.', 'success', 'Finance');
+  }
+
   // --- Settings ---
   public getSettings(): HospitalSettings {
     return JSON.parse(localStorage.getItem('ahc_settings') || JSON.stringify(INITIAL_HOSPITAL_SETTINGS));
@@ -2014,6 +2379,21 @@ class StoreService {
         timestamp: h.createdAt,
         status: h.status === 'completed' ? 'success' : 'pending',
         metadata: { bookingId: h.id, serviceType: h.serviceType, patientName: h.patientName, nurse: h.assignedNurse },
+      });
+    });
+
+    // Map hospital expenses (Admin audit trail)
+    const expenses = this.getExpenses();
+    expenses.forEach((e) => {
+      activities.push({
+        id: `ACT-EXP-${e.id}`,
+        category: 'expense',
+        title: `Hospital Expense: ${e.title}`,
+        description: `Expense of Rs. ${e.amount.toLocaleString()} for ${e.paidTo} (${e.category}) recorded by ${e.addedBy}. Mode: ${e.paymentMode}`,
+        actor: e.addedBy || 'Hospital Admin',
+        timestamp: e.createdAt,
+        status: 'warning',
+        metadata: { expenseId: e.id, amount: e.amount, category: e.category, voucherNumber: e.voucherNumber },
       });
     });
 

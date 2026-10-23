@@ -225,7 +225,7 @@ export interface PatientBill {
 export interface SavedDocument {
   id: string;
   title: string;
-  category: 'Prescription' | 'OPD Slip' | 'Lab Report' | 'Pharmacy Stock' | 'Attendance Report' | 'Patient Bill' | 'Other';
+  category: 'Prescription' | 'OPD Slip' | 'Lab Report' | 'Pharmacy Stock' | 'Attendance Report' | 'Patient Bill' | 'Clinical Summary' | 'Other';
   patientName?: string;
   doctorName?: string;
   date: string;
@@ -237,12 +237,64 @@ export interface SavedDocument {
 
 export interface ActivityLog {
   id: string;
-  category: 'booking' | 'patient' | 'billing' | 'prescription' | 'lab' | 'pharmacy' | 'staff' | 'auth' | 'system';
+  category: 'booking' | 'patient' | 'billing' | 'prescription' | 'lab' | 'pharmacy' | 'staff' | 'auth' | 'system' | 'expense';
   title: string;
   description: string;
   actor: string;
   timestamp: string;
   status?: 'success' | 'pending' | 'warning' | 'info';
   metadata?: Record<string, any>;
+}
+
+export type ExpenseCategory =
+  | 'salaries'
+  | 'utilities'
+  | 'medical_supplies'
+  | 'pharmacy_stock'
+  | 'maintenance'
+  | 'rent'
+  | 'equipment'
+  | 'marketing'
+  | 'other';
+
+export interface HospitalExpense {
+  id: string; // e.g., EXP-1001
+  title: string;
+  category: ExpenseCategory;
+  amount: number; // in PKR
+  date: string; // YYYY-MM-DD
+  paidTo: string;
+  paymentMode: 'Cash' | 'Bank Transfer' | 'Cheque' | 'Online';
+  voucherNumber?: string;
+  addedBy: string;
+  notes?: string;
+  createdAt: string; // ISO string
+}
+
+export interface DailyEarningBreakdown {
+  date: string; // YYYY-MM-DD
+  dateLabel: string;
+  tokensCount: number;
+  tokensRevenue: number;
+  billsCount: number;
+  billsRevenue: number;
+  nursingCount: number;
+  nursingRevenue: number;
+  totalEarnings: number;
+  expenses: number;
+  netProfit: number;
+  transactionCount: number;
+}
+
+export interface MonthlyEarningBreakdown {
+  monthKey: string; // YYYY-MM
+  monthLabel: string;
+  totalEarnings: number;
+  tokensRevenue: number;
+  billsRevenue: number;
+  nursingRevenue: number;
+  expenses: number;
+  netProfit: number;
+  transactionCount: number;
 }
 
