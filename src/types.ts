@@ -204,6 +204,7 @@ export interface PatientBill {
   doctorName?: string;
   department?: string;
   date: string;
+  time?: string;
   serviceName?: string; // e.g. "SpeeCh Therapy Sessions"
   servicePeriod?: string; // e.g. "12 Days"
   serviceDescription?: string; // e.g. "SpeeCh Therapy Sessions provided to the patient for improved communication and speech development."

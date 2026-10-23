@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { AHCLogo, AHCLogoSymbol } from './AHCLogo';
-import { formatBillDate, numberToWordsPKR } from '../../services/billingUtils';
+import { formatBillDate, formatBillTime, numberToWordsPKR } from '../../services/billingUtils';
 
 interface PrintModalProps {
   type: 'token' | 'prescription' | 'lab' | 'bill';
@@ -1146,6 +1146,14 @@ const BillInvoicePrintout: React.FC<{
                     {formatBillDate(bill.date)}
                   </span>
                 </div>
+                {bill.time && (
+                  <div className="flex justify-between items-baseline border-b border-dotted border-slate-300 pb-0.5">
+                    <span className="font-bold text-black">Time</span>
+                    <span className={`font-black ${isMonochrome ? 'text-black' : 'text-black'}`}>
+                      {formatBillTime(bill.time)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-baseline border-b border-dotted border-slate-300 pb-0.5">
                   <span className="font-bold text-black">MR No.</span>
                   <span className={`font-black ${isMonochrome ? 'text-black' : 'text-black'}`}>

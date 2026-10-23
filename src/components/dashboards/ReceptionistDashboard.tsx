@@ -31,7 +31,9 @@ import {
   Plus,
   Trash2,
   CreditCard,
+  Edit2,
 } from 'lucide-react';
+import { formatBillDate, formatBillTime } from '../../services/billingUtils';
 
 interface ReceptionistDashboardProps {
   currentUser: StaffUser;
@@ -120,11 +122,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     fee: 3000,
   });
 
-  // Patient Billing Form State
+  // Patient Billing Form State (Manual Date & Time - Auto-Pick Removed)
   const [billForm, setBillForm] = useState({
     patientId: '',
     doctorId: '',
     fatherName: '',
+    billDate: '', // Manual Bill Date (e.g. YYYY-MM-DD)
+    billTime: '', // Manual Bill Time (e.g. 10:30 AM or 14:30)
     serviceName: 'SpeeCh Therapy Sessions',
     servicePeriod: '12 Days',
     serviceDescription: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
@@ -143,6 +147,34 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     amountPaid: 18000,
     paymentMode: 'Cash' as PatientBill['paymentMode'],
     paymentStatus: 'Paid' as PatientBill['paymentStatus'],
+    notes: '',
+  });
+
+  // Edit Bill Modal State
+  const [editingBill, setEditingBill] = useState<PatientBill | null>(null);
+  const [editBillForm, setEditBillForm] = useState<{
+    date: string;
+    time: string;
+    patientName: string;
+    fatherName: string;
+    serviceName: string;
+    servicePeriod: string;
+    serviceDescription: string;
+    amountPaid: number;
+    paymentMode: PatientBill['paymentMode'];
+    paymentStatus: PatientBill['paymentStatus'];
+    notes: string;
+  }>({
+    date: '',
+    time: '',
+    patientName: '',
+    fatherName: '',
+    serviceName: '',
+    servicePeriod: '',
+    serviceDescription: '',
+    amountPaid: 0,
+    paymentMode: 'Cash',
+    paymentStatus: 'Paid',
     notes: '',
   });
 
@@ -319,12 +351,16 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     setSelectedPrintToken(newToken);
   };
 
-  // Handle Generate Bill Submission
+  // Handle Generate Bill Submission (Manual Date & Time - Auto-Pick Removed)
   const handleGenerateBillSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const patient = patients.find((p) => p.id === billForm.patientId);
     if (!patient) {
       alert('Please select a valid patient from the dropdown list.');
+      return;
+    }
+    if (!billForm.billDate.trim()) {
+      alert('Please enter a manual Bill Date before generating the invoice (auto-pick has been removed).');
       return;
     }
     if (billForm.items.length === 0) {
@@ -350,7 +386,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       serviceDescription: billForm.serviceDescription || '',
       doctorName: doctor ? doctor.name : undefined,
       department: doctor ? doctor.department : undefined,
-      date: new Date().toISOString().split('T')[0],
+      date: billForm.billDate.trim(),
+      time: billForm.billTime.trim() || undefined,
       items: billForm.items,
       subtotal,
       discount: Number(billForm.discount) || 0,
@@ -367,11 +404,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
     // Automatically trigger PrintModal for instant printing / PDF export
     setSelectedPrintBill(newBill);
 
-    // Reset bill form for next transaction
+    // Reset bill form for next transaction (leaving manual date/time clean)
     setBillForm({
       patientId: '',
       doctorId: '',
       fatherName: '',
+      billDate: '',
+      billTime: '',
       serviceName: 'SpeeCh Therapy Sessions',
       servicePeriod: '12 Days',
       serviceDescription: 'SpeeCh Therapy Sessions provided to the patient for improved communication and speech development.',
@@ -392,6 +431,50 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       paymentStatus: 'Paid',
       notes: '',
     });
+  };
+
+  // Edit Bill Handlers (Allows editing manual date, time, and particulars)
+  const handleStartEditBill = (b: PatientBill) => {
+    setEditingBill(b);
+    setEditBillForm({
+      date: b.date || '',
+      time: b.time || '',
+      patientName: b.patientName || '',
+      fatherName: b.fatherName || '',
+      serviceName: b.serviceName || '',
+      servicePeriod: b.servicePeriod || '',
+      serviceDescription: b.serviceDescription || '',
+      amountPaid: b.amountPaid,
+      paymentMode: b.paymentMode,
+      paymentStatus: b.paymentStatus,
+      notes: b.notes || '',
+    });
+  };
+
+  const handleSaveEditedBill = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBill) return;
+    if (!editBillForm.date.trim()) {
+      alert('Please enter a valid manual Bill Date.');
+      return;
+    }
+    const updated = store.updateBill({
+      ...editingBill,
+      date: editBillForm.date.trim(),
+      time: editBillForm.time.trim() || undefined,
+      patientName: editBillForm.patientName.trim(),
+      fatherName: editBillForm.fatherName.trim(),
+      serviceName: editBillForm.serviceName.trim(),
+      servicePeriod: editBillForm.servicePeriod.trim(),
+      serviceDescription: editBillForm.serviceDescription.trim(),
+      amountPaid: Number(editBillForm.amountPaid) || 0,
+      balanceDue: Math.max(0, editingBill.grandTotal - (Number(editBillForm.amountPaid) || 0)),
+      paymentMode: editBillForm.paymentMode,
+      paymentStatus: editBillForm.paymentStatus,
+      notes: editBillForm.notes.trim(),
+    });
+    setEditingBill(null);
+    store.addToast('Bill Updated', `Invoice ${updated.billNumber} manual date & time updated`, 'success', 'Billing');
   };
 
   // Handle Book Home Nursing
@@ -1103,6 +1186,105 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                 </div>
               </div>
 
+              {/* Manual Date & Time Section (Auto-Pick Removed) */}
+              <div className="bg-amber-50/70 p-4 rounded-xl border border-amber-200/90 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                  <div className="flex items-center gap-2">
+                    <CalendarIcon className="w-4 h-4 text-amber-800" />
+                    <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                      Invoice Date &amp; Time (Manual Entry)
+                    </span>
+                    <span className="bg-amber-200 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      Auto-Pick Disabled
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900 font-medium">
+                    Type or choose the exact date &amp; time manually. Auto-pick has been removed.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Manual Bill Date *
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setBillForm({ ...billForm, billDate: new Date().toISOString().split('T')[0] })}
+                          className="text-[10px] font-bold text-amber-900 hover:text-black bg-amber-200/70 hover:bg-amber-200 px-2 py-0.5 rounded transition-colors"
+                        >
+                          Fill Today
+                        </button>
+                        {billForm.billDate && (
+                          <button
+                            type="button"
+                            onClick={() => setBillForm({ ...billForm, billDate: '' })}
+                            className="text-[10px] font-bold text-rose-700 hover:text-rose-900 px-1"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="date"
+                      required
+                      value={billForm.billDate}
+                      onChange={(e) => setBillForm({ ...billForm, billDate: e.target.value })}
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      {billForm.billDate ? `Prints on Receipt as: ${formatBillDate(billForm.billDate)}` : 'Select or type invoice date (required).'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Manual Bill Time (Optional)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const now = new Date();
+                            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+                            setBillForm({ ...billForm, billTime: timeStr });
+                          }}
+                          className="text-[10px] font-bold text-amber-900 hover:text-black bg-amber-200/70 hover:bg-amber-200 px-2 py-0.5 rounded transition-colors"
+                        >
+                          Fill Current Time
+                        </button>
+                        {billForm.billTime && (
+                          <button
+                            type="button"
+                            onClick={() => setBillForm({ ...billForm, billTime: '' })}
+                            className="text-[10px] font-bold text-rose-700 hover:text-rose-900 px-1"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="e.g. 10:30 AM or 14:45"
+                        value={billForm.billTime}
+                        onChange={(e) => setBillForm({ ...billForm, billTime: e.target.value })}
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                      <Clock className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      {billForm.billTime ? `Prints on Receipt as: ${formatBillTime(billForm.billTime)}` : 'Enter custom time (e.g. 11:30 AM).'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* Service Details Section */}
               <div className="bg-rose-50/40 p-4 rounded-xl border border-rose-200/80 space-y-3">
                 <div className="flex items-center gap-2">
@@ -1481,8 +1663,9 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                       <tr key={`${b.id}-${idx}`} className="hover:bg-slate-50">
                         <td className="p-3 font-mono font-bold text-rose-700">
                           {b.billNumber}
-                          <span className="block text-[10px] text-slate-500 font-sans font-normal">
-                            {new Date(b.createdAt || b.date).toLocaleDateString()}
+                          <span className="block text-[10px] text-slate-600 font-sans font-medium mt-0.5">
+                            📅 {formatBillDate(b.date)}
+                            {b.time && <span className="ml-1 text-slate-500 font-bold">• ⏰ {formatBillTime(b.time)}</span>}
                           </span>
                         </td>
                         <td className="p-3">
@@ -1520,13 +1703,26 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => setSelectedPrintBill(b)}
-                              className="bg-sky-100 hover:bg-sky-700 hover:text-white text-sky-900 text-[10px] font-bold px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1"
+                              className="bg-sky-100 hover:bg-sky-700 hover:text-white text-sky-900 text-[10px] font-bold px-2 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                              title="Print Receipt"
                             >
-                              <Printer className="w-3 h-3" /> Print / PDF
+                              <Printer className="w-3 h-3" /> Print
                             </button>
                             <button
-                              onClick={() => store.deleteBill(b.id)}
-                              className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition-colors"
+                              onClick={() => handleStartEditBill(b)}
+                              className="bg-amber-100 hover:bg-amber-700 hover:text-white text-amber-900 text-[10px] font-bold px-2 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                              title="Edit Manual Date, Time & Details"
+                            >
+                              <Edit2 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm(`Are you sure you want to delete invoice ${b.billNumber}?`)) {
+                                  store.deleteBill(b.id);
+                                }
+                              }}
+                              className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Invoice"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -2021,6 +2217,191 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
           data={selectedPrintBill}
           onClose={() => setSelectedPrintBill(null)}
         />
+      )}
+
+      {/* Edit Bill Modal (Manual Date, Time & Details) */}
+      {editingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                  <Edit2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-base">Edit Bill &amp; Manual Timestamps</h3>
+                  <p className="text-xs text-slate-500 font-mono">Invoice #{editingBill.billNumber}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingBill(null)}
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditedBill} className="space-y-4">
+              {/* Date & Time block */}
+              <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 space-y-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
+                  Manual Date &amp; Time (No Auto-Pick)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Bill Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={editBillForm.date}
+                      onChange={(e) => setEditBillForm({ ...editBillForm, date: e.target.value })}
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Bill Time (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 10:30 AM or 14:45"
+                      value={editBillForm.time}
+                      onChange={(e) => setEditBillForm({ ...editBillForm, time: e.target.value })}
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Patient particulars */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Patient Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={editBillForm.patientName}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, patientName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Father / Guardian Name</label>
+                  <input
+                    type="text"
+                    value={editBillForm.fatherName}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, fatherName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Service details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Service Name</label>
+                  <input
+                    type="text"
+                    value={editBillForm.serviceName}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, serviceName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Service Period</label>
+                  <input
+                    type="text"
+                    value={editBillForm.servicePeriod}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, servicePeriod: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Service Description / Notes</label>
+                <input
+                  type="text"
+                  value={editBillForm.serviceDescription}
+                  onChange={(e) => setEditBillForm({ ...editBillForm, serviceDescription: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+              </div>
+
+              {/* Payment Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Amount Paid (Rs.)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editBillForm.amountPaid}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, amountPaid: Number(e.target.value) || 0 })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-emerald-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Payment Mode</label>
+                  <select
+                    value={editBillForm.paymentMode}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, paymentMode: e.target.value as any })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="EasyPaisa">EasyPaisa</option>
+                    <option value="Card">Card</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="JazzCash">JazzCash</option>
+                    <option value="Online / EasyPaisa">Online</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Payment Status</label>
+                  <select
+                    value={editBillForm.paymentStatus}
+                    onChange={(e) => setEditBillForm({ ...editBillForm, paymentStatus: e.target.value as any })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold"
+                  >
+                    <option value="Paid">Paid</option>
+                    <option value="Partial">Partial</option>
+                    <option value="Unpaid">Unpaid</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Remarks</label>
+                <input
+                  type="text"
+                  value={editBillForm.notes}
+                  onChange={(e) => setEditBillForm({ ...editBillForm, notes: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setEditingBill(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer"
+                >
+                  Save Bill Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Profile Photo Modal for Patient */}

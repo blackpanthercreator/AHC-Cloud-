@@ -89,3 +89,22 @@ export function formatBillDate(dateInput?: string): string {
 
   return dateInput;
 }
+
+/**
+ * Formats a time string (e.g. "14:30" -> "2:30 PM", or preserves "10:30 AM")
+ */
+export function formatBillTime(timeInput?: string): string {
+  if (!timeInput) return '';
+  const trimmed = timeInput.trim();
+  if (!trimmed) return '';
+  if (/am|pm/i.test(trimmed)) return trimmed;
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (match) {
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2];
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${hours}:${minutes} ${ampm}`;
+  }
+  return trimmed;
+}

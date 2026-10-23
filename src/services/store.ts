@@ -1543,6 +1543,22 @@ class StoreService {
     return newBill;
   }
 
+  public updateBill(updatedBill: PatientBill): PatientBill {
+    const all = this.getBills().map((b) => (b.id === updatedBill.id ? updatedBill : b));
+    const cleanBills = deduplicateById(all);
+    localStorage.setItem('ahc_bills', JSON.stringify(cleanBills));
+    this.syncToFirestore('bills', cleanBills);
+    saveBillToSupabase(updatedBill).catch((err) => console.warn('[Supabase] Bill update sync notice:', err));
+    this.notify();
+    this.addToast(
+      'Invoice Updated',
+      `Bill ${updatedBill.billNumber} updated (Date: ${updatedBill.date}${updatedBill.time ? `, Time: ${updatedBill.time}` : ''})`,
+      'info',
+      'Billing'
+    );
+    return updatedBill;
+  }
+
   public deleteBill(id: string) {
     const all = this.getBills().filter((b) => b.id !== id);
     localStorage.setItem('ahc_bills', JSON.stringify(all));
