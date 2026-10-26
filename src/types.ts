@@ -129,7 +129,11 @@ export interface StaffAttendance {
   date: string; // YYYY-MM-DD
   clockInTime?: string; // HH:MM AM/PM
   clockOutTime?: string; // HH:MM AM/PM
-  status: 'present' | 'late' | 'absent' | 'clocked_in';
+  status: 'present' | 'late' | 'absent' | 'clocked_in' | 'half_day' | 'leave';
+  department?: string;
+  remarks?: string;
+  markedBy?: string;
+  createdAt?: string;
 }
 
 export interface HomeNursingBooking {

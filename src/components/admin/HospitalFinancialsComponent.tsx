@@ -31,7 +31,9 @@ import {
   Lock,
   ChevronDown,
   ChevronUp,
+  FileSpreadsheet,
 } from 'lucide-react';
+import { ExpenseReportHistoryComponent } from './ExpenseReportHistoryComponent';
 
 interface HospitalFinancialsComponentProps {
   currentUser: StaffUser;
@@ -68,7 +70,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
 
   const [financials, setFinancials] = useState(() => store.getRealtimeFinancials());
   const [expenses, setExpenses] = useState<HospitalExpense[]>(() => store.getExpenses());
-  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'daily' | 'monthly' | 'expenses'>('overview');
+  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'daily' | 'monthly' | 'expenses' | 'expense_history'>('overview');
 
   // Expenses filtering & search
   const [expenseSearch, setExpenseSearch] = useState('');
@@ -420,6 +422,22 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
             <span>Hospital Expenses ({expenses.length})</span>
             <span className="bg-rose-200 dark:bg-rose-900/60 text-rose-900 dark:text-rose-200 text-[10px] font-mono px-1.5 py-0.2 rounded-full">
               Admin Only
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('expense_history')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              activeSubTab === 'expense_history'
+                ? 'bg-rose-700 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Expense Report History</span>
+            <span className="bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 text-[10px] font-mono px-1.5 py-0.2 rounded-full">
+              Audit
             </span>
           </button>
         </div>
@@ -996,6 +1014,11 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
             </table>
           </div>
         </div>
+      )}
+
+      {/* SUB-TAB 5: EXPENSE REPORT HISTORY & AUDITING VIEW */}
+      {activeSubTab === 'expense_history' && (
+        <ExpenseReportHistoryComponent currentUser={currentUser} />
       )}
 
       {/* EXPENSE ENTRY MODAL (ADMIN ONLY) */}

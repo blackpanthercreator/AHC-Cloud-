@@ -373,18 +373,156 @@ export const INITIAL_ATTENDANCE: StaffAttendance[] = [
     staffId: 'STF-001',
     staffName: 'Gulab Khan',
     role: 'receptionist',
+    department: 'Reception & Front Desk',
     date: new Date().toISOString().split('T')[0],
     clockInTime: '08:00 AM',
     status: 'clocked_in',
+    remarks: 'Morning shift on duty',
+    markedBy: 'Self Clock-In',
   },
   {
     id: 'ATT-102',
     staffId: 'STF-004',
     staffName: 'Dr. Farrukh',
     role: 'doctor',
+    department: 'Pediatrics',
     date: new Date().toISOString().split('T')[0],
     clockInTime: '09:15 AM',
     status: 'clocked_in',
+    remarks: 'OPD clinic Room 102',
+    markedBy: 'Self Clock-In',
+  },
+  {
+    id: 'ATT-103',
+    staffId: 'STF-005',
+    staffName: 'Dr. Umair',
+    role: 'doctor',
+    department: 'ENT',
+    date: new Date().toISOString().split('T')[0],
+    clockInTime: '08:45 AM',
+    status: 'clocked_in',
+    remarks: 'Morning ENT clinic',
+    markedBy: 'Self Clock-In',
+  },
+  // Yesterday's Records
+  {
+    id: 'ATT-091',
+    staffId: 'STF-001',
+    staffName: 'Gulab Khan',
+    role: 'receptionist',
+    department: 'Reception & Front Desk',
+    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+    clockInTime: '07:55 AM',
+    clockOutTime: '04:10 PM',
+    status: 'present',
+    remarks: 'Shift completed successfully',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-092',
+    staffId: 'STF-005',
+    staffName: 'Dr. Umair',
+    role: 'doctor',
+    department: 'ENT',
+    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+    clockInTime: '08:50 AM',
+    clockOutTime: '05:00 PM',
+    status: 'present',
+    remarks: 'Full day ENT clinic',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-093',
+    staffId: 'STF-004',
+    staffName: 'Dr. Farrukh',
+    role: 'doctor',
+    department: 'Pediatrics',
+    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+    clockInTime: '09:30 AM',
+    clockOutTime: '04:30 PM',
+    status: 'late',
+    remarks: 'Arrived 30 mins late due to traffic',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-094',
+    staffId: 'STF-006',
+    staffName: 'Tariq Mehmood',
+    role: 'lab',
+    department: 'Pathology Lab',
+    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+    clockInTime: '08:00 AM',
+    clockOutTime: '05:00 PM',
+    status: 'present',
+    remarks: 'Routine lab testing & analysis',
+    markedBy: 'HR Admin',
+  },
+  // 2 Days Ago Records
+  {
+    id: 'ATT-081',
+    staffId: 'STF-001',
+    staffName: 'Gulab Khan',
+    role: 'receptionist',
+    department: 'Reception & Front Desk',
+    date: new Date(Date.now() - 172800000).toISOString().split('T')[0],
+    clockInTime: '08:00 AM',
+    clockOutTime: '04:00 PM',
+    status: 'present',
+    remarks: 'On time',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-082',
+    staffId: 'STF-005',
+    staffName: 'Dr. Umair',
+    role: 'doctor',
+    department: 'ENT',
+    date: new Date(Date.now() - 172800000).toISOString().split('T')[0],
+    clockInTime: '09:00 AM',
+    clockOutTime: '05:15 PM',
+    status: 'present',
+    remarks: 'Regular OPD hours',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-083',
+    staffId: 'STF-004',
+    staffName: 'Dr. Farrukh',
+    role: 'doctor',
+    department: 'Pediatrics',
+    date: new Date(Date.now() - 172800000).toISOString().split('T')[0],
+    clockInTime: '09:00 AM',
+    clockOutTime: '01:00 PM',
+    status: 'half_day',
+    remarks: 'Half day approved for hospital conference',
+    markedBy: 'Admin Portal',
+  },
+  // 3 Days Ago Records
+  {
+    id: 'ATT-071',
+    staffId: 'STF-001',
+    staffName: 'Gulab Khan',
+    role: 'receptionist',
+    department: 'Reception & Front Desk',
+    date: new Date(Date.now() - 259200000).toISOString().split('T')[0],
+    clockInTime: '08:05 AM',
+    clockOutTime: '04:00 PM',
+    status: 'present',
+    remarks: 'Normal duty',
+    markedBy: 'HR Admin',
+  },
+  {
+    id: 'ATT-072',
+    staffId: 'STF-007',
+    staffName: 'Saima Bano',
+    role: 'pharmacy',
+    department: 'Central Pharmacy',
+    date: new Date(Date.now() - 259200000).toISOString().split('T')[0],
+    clockInTime: '08:55 AM',
+    clockOutTime: '05:00 PM',
+    status: 'present',
+    remarks: 'Pharmacy inventory & dispensing duty',
+    markedBy: 'HR Admin',
   },
 ];
 
@@ -1176,6 +1314,70 @@ class StoreService {
     this.notify();
   }
 
+  public callNextDoctorToken(doctorId: string): Token | null {
+    const all = this.getTokens();
+    let nextCalled: Token | null = null;
+    let currentlyServing: Token | null = null;
+
+    // Find if someone is currently in consultation for this doctor
+    all.forEach((t) => {
+      if (t.doctorId === doctorId && t.queueStatus === 'in_consultation') {
+        currentlyServing = t;
+      }
+    });
+
+    // Complete the currently serving token
+    const step1 = all.map((t) => {
+      if (t.doctorId === doctorId && t.queueStatus === 'in_consultation') {
+        return { ...t, queueStatus: 'completed' as Token['queueStatus'] };
+      }
+      return t;
+    });
+
+    // Find the earliest waiting token for this doctor
+    const nextIndex = step1.findIndex((t) => t.doctorId === doctorId && t.queueStatus === 'waiting');
+    if (nextIndex !== -1) {
+      step1[nextIndex] = {
+        ...step1[nextIndex],
+        queueStatus: 'in_consultation' as Token['queueStatus'],
+      };
+      nextCalled = step1[nextIndex];
+    }
+
+    localStorage.setItem('ahc_tokens', JSON.stringify(step1));
+    this.syncToFirestore('tokens', step1);
+    this.notify();
+
+    if (nextCalled) {
+      this.addToast(
+        'Calling Patient',
+        `Token ${nextCalled.tokenNumber} (${nextCalled.patientName}) called into ${nextCalled.roomNo || 'Doctor Room'}`,
+        'info',
+        nextCalled.department || 'OPD Queue'
+      );
+    }
+    return nextCalled;
+  }
+
+  public transferTokenDoctor(tokenId: string, newDoctorId: string, newDoctorName: string, newDepartment: string, newRoomNo: string) {
+    const all = this.getTokens().map((t) => {
+      if (t.id === tokenId) {
+        return {
+          ...t,
+          doctorId: newDoctorId,
+          doctorName: newDoctorName,
+          department: newDepartment,
+          roomNo: newRoomNo,
+        };
+      }
+      return t;
+    });
+    localStorage.setItem('ahc_tokens', JSON.stringify(all));
+    this.syncToFirestore('tokens', all);
+    this.notify();
+    this.addToast('Token Reassigned', `Token transferred to ${newDoctorName} (${newRoomNo})`, 'info', 'Reception');
+  }
+
   public deleteToken(tokenId: string) {
     const all = this.getTokens().filter((t) => t.id !== tokenId);
     localStorage.setItem('ahc_tokens', JSON.stringify(all));
@@ -1332,7 +1534,116 @@ class StoreService {
 
   // --- Staff Attendance ---
   public getAttendance(): StaffAttendance[] {
-    return JSON.parse(localStorage.getItem('ahc_attendance') || '[]');
+    try {
+      const list = JSON.parse(localStorage.getItem('ahc_attendance') || '[]');
+      if (Array.isArray(list) && list.length > 0) {
+        return deduplicateById(list);
+      }
+      return INITIAL_ATTENDANCE;
+    } catch {
+      return INITIAL_ATTENDANCE;
+    }
+  }
+
+  public saveAttendanceRecord(data: {
+    id?: string;
+    staffId: string;
+    staffName: string;
+    role: StaffUser['role'];
+    date: string;
+    clockInTime?: string;
+    clockOutTime?: string;
+    status: StaffAttendance['status'];
+    department?: string;
+    remarks?: string;
+    markedBy?: string;
+  }): StaffAttendance {
+    const all = this.getAttendance();
+    const existingIndex = all.findIndex(
+      (a) => (data.id && a.id === data.id) || (a.staffId === data.staffId && a.date === data.date)
+    );
+
+    let savedRecord: StaffAttendance;
+    if (existingIndex !== -1) {
+      savedRecord = {
+        ...all[existingIndex],
+        ...data,
+        id: all[existingIndex].id,
+      };
+      all[existingIndex] = savedRecord;
+    } else {
+      savedRecord = {
+        id: data.id || `ATT-${Date.now().toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`,
+        ...data,
+        createdAt: new Date().toISOString(),
+      };
+      all.unshift(savedRecord);
+    }
+
+    const clean = deduplicateById(all);
+    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
+    this.syncToFirestore('attendance', clean);
+    saveAttendanceToSupabase(savedRecord).catch((err) => console.warn('[Supabase] Attendance record sync notice:', err));
+    this.notify();
+
+    this.logActivity({
+      category: 'staff',
+      title: `Staff Attendance Saved: ${savedRecord.staffName}`,
+      description: `Attendance record for ${savedRecord.staffName} (${savedRecord.role}) on ${savedRecord.date} marked as ${savedRecord.status.toUpperCase()} by ${data.markedBy || 'Admin'}.`,
+      actor: data.markedBy || 'Admin Portal',
+      status: 'info',
+      metadata: { staffId: savedRecord.staffId, date: savedRecord.date, status: savedRecord.status },
+    });
+
+    this.addToast(
+      'Attendance Saved',
+      `Saved ${savedRecord.staffName} attendance for ${savedRecord.date} (${savedRecord.status})`,
+      'success',
+      'HR Admin'
+    );
+
+    return savedRecord;
+  }
+
+  public deleteAttendanceRecord(id: string) {
+    const all = this.getAttendance().filter((a) => a.id !== id);
+    localStorage.setItem('ahc_attendance', JSON.stringify(all));
+    this.syncToFirestore('attendance', all);
+    this.notify();
+    this.addToast('Attendance Deleted', 'Attendance record removed successfully', 'warning', 'HR Admin');
+  }
+
+  public bulkSaveAttendance(records: Array<{
+    staffId: string;
+    staffName: string;
+    role: StaffUser['role'];
+    date: string;
+    clockInTime?: string;
+    clockOutTime?: string;
+    status: StaffAttendance['status'];
+    department?: string;
+    remarks?: string;
+    markedBy?: string;
+  }>) {
+    const all = this.getAttendance();
+    records.forEach((rec) => {
+      const idx = all.findIndex((a) => a.staffId === rec.staffId && a.date === rec.date);
+      if (idx !== -1) {
+        all[idx] = { ...all[idx], ...rec };
+      } else {
+        all.unshift({
+          id: `ATT-${Date.now().toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`,
+          ...rec,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    const clean = deduplicateById(all);
+    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
+    this.syncToFirestore('attendance', clean);
+    this.notify();
+    this.addToast('Bulk Attendance Saved', `Updated attendance for ${records.length} staff members`, 'success', 'HR Admin');
   }
 
   public clockInStaff(staffId: string, staffName: string, role: StaffUser['role']) {
@@ -1356,11 +1667,13 @@ class StoreService {
         date: today,
         clockInTime: nowTime,
         status: 'clocked_in',
+        markedBy: 'Self Clock-In',
       };
       all.unshift(targetRecord);
     }
-    localStorage.setItem('ahc_attendance', JSON.stringify(all));
-    this.syncToFirestore('attendance', all);
+    const clean = deduplicateById(all);
+    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
+    this.syncToFirestore('attendance', clean);
     saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-in sync notice:', err));
     this.notify();
     this.addToast('Attendance Clock-In', `${staffName} clocked in at ${nowTime}`, 'info', 'HR');
@@ -1384,8 +1697,9 @@ class StoreService {
       return a;
     });
 
-    localStorage.setItem('ahc_attendance', JSON.stringify(updated));
-    this.syncToFirestore('attendance', updated);
+    const clean = deduplicateById(updated);
+    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
+    this.syncToFirestore('attendance', clean);
     if (targetRecord) {
       saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-out sync notice:', err));
     }

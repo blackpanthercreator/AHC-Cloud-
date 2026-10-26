@@ -8,6 +8,8 @@ import { ProfilePhotoModal } from '../common/ProfilePhotoModal';
 import { ActivitiesExplorerComponent } from '../admin/ActivitiesExplorerComponent';
 import { PatientBookingsComponent } from '../admin/PatientBookingsComponent';
 import { HospitalFinancialsComponent } from '../admin/HospitalFinancialsComponent';
+import { ExpenseReportHistoryComponent } from '../admin/ExpenseReportHistoryComponent';
+import { QueueTrackerComponent } from '../queue/QueueTrackerComponent';
 import {
   ShieldCheck,
   UserPlus,
@@ -37,6 +39,9 @@ import {
   Server,
   Calendar,
   Layers,
+  Receipt,
+  FileSpreadsheet,
+  Clock,
 } from 'lucide-react';
 import {
   SUPABASE_PROJECT_ID,
@@ -51,7 +56,7 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState<
-    'activities' | 'bookings' | 'financials' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings'
+    'activities' | 'bookings' | 'queue' | 'financials' | 'expense_reports' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings'
   >('activities');
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [settings, setSettings] = useState<HospitalSettings>(store.getSettings());
@@ -213,6 +218,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
           </button>
 
           <button
+            onClick={() => setActiveTab('expense_reports')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'expense_reports'
+                ? 'bg-rose-700 text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Expense Report History</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+              activeTab === 'expense_reports' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-800'
+            }`}>
+              {store.getExpenses().length}
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('activities')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'activities'
@@ -243,6 +265,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
               activeTab === 'bookings' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-700'
             }`}>
               {store.getAllPatientBookings().length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('queue')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'queue'
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Queue Tracker</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+              activeTab === 'queue' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-700'
+            }`}>
+              {store.getTokens().filter((t) => t.queueStatus === 'waiting').length}
             </span>
           </button>
 
@@ -310,11 +349,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
       {/* Tab: Real-Time Earnings, Daily/Monthly Breakdown & Hospital Expenses (Admin Only) */}
       {activeTab === 'financials' && <HospitalFinancialsComponent currentUser={currentUser} />}
 
+      {/* Tab: Expense Report History & Auditing View (Admin Only) */}
+      {activeTab === 'expense_reports' && <ExpenseReportHistoryComponent currentUser={currentUser} />}
+
       {/* Tab: Activities & Audit Trail */}
       {activeTab === 'activities' && <ActivitiesExplorerComponent />}
 
       {/* Tab: All Patient Bookings */}
       {activeTab === 'bookings' && <PatientBookingsComponent />}
+
+      {/* Tab: Live OPD Queue Tracker */}
+      {activeTab === 'queue' && <QueueTrackerComponent currentUser={currentUser} />}
 
       {/* Tab 1: Staff Registry */}
       {activeTab === 'staff' && (
@@ -507,7 +552,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
       )}
 
       {/* Tab 2: Attendance Report Component */}
-      {activeTab === 'attendance' && <AttendanceReportComponent />}
+      {activeTab === 'attendance' && <AttendanceReportComponent currentUser={currentUser} />}
 
       {/* Tab 3: Saved PDF & Document Vault Session */}
       {activeTab === 'saved_documents' && <SavedDocumentsArchive currentUser={currentUser} />}

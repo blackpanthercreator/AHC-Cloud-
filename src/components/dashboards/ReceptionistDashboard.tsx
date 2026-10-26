@@ -6,6 +6,7 @@ import { QRScannerModal } from '../reception/QRScannerModal';
 import { PrintModal } from '../common/PrintModal';
 import { SavedDocumentsArchive } from '../common/SavedDocumentsArchive';
 import { ProfilePhotoModal } from '../common/ProfilePhotoModal';
+import { QueueTrackerComponent } from '../queue/QueueTrackerComponent';
 import { compressImageFile } from '../../services/firebase';
 import {
   UserPlus,
@@ -1831,56 +1832,15 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
 
       {/* Tab 4: Queue Tracker */}
       {activeTab === 'queue' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <h3 className="font-extrabold text-slate-900 text-base">Real-Time Doctor Queue Tracker</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {doctorsList.map((doc, idx) => {
-              const docTokens = tokens.filter((t) => t.doctorId === doc.id);
-              const serving = docTokens.find((t) => t.queueStatus === 'in_consultation');
-              const waiting = docTokens.filter((t) => t.queueStatus === 'waiting');
-
-              return (
-                <div key={`${doc.id}-${idx}`} className="border border-slate-200 rounded-2xl p-5 bg-slate-50/50">
-                  <div className="flex justify-between items-center border-b pb-3 mb-3">
-                    <div>
-                      <h4 className="font-extrabold text-slate-900 text-sm">{doc.name}</h4>
-                      <p className="text-xs text-teal-700 font-semibold">{doc.specialty || doc.department}</p>
-                    </div>
-                    <span className="text-xs font-mono font-bold bg-teal-100 text-teal-900 px-2.5 py-1 rounded-lg">
-                      {waiting.length} Waiting
-                    </span>
-                  </div>
-
-                  {serving ? (
-                    <div className="bg-amber-100 border border-amber-300 rounded-xl p-3 mb-3">
-                      <span className="text-[10px] font-extrabold uppercase text-amber-900 block">Currently Serving Room</span>
-                      <div className="flex justify-between items-center mt-1">
-                        <span className="font-mono font-black text-amber-900 text-xl">{serving.tokenNumber}</span>
-                        <span className="text-xs font-bold text-amber-900">{serving.patientName}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic mb-3">No patient currently inside consultation room.</p>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block">Waiting Queue:</span>
-                    {waiting.length === 0 ? (
-                      <p className="text-xs text-slate-400">Queue is clear.</p>
-                    ) : (
-                      waiting.map((t, idx) => (
-                        <div key={`${t.id}-${idx}`} className="flex justify-between text-xs bg-white p-2 rounded-lg border font-mono">
-                          <span className="font-bold text-slate-800">{t.tokenNumber} - {t.patientName}</span>
-                          <span className="text-slate-400 text-[10px]">{new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <QueueTrackerComponent
+          currentUser={currentUser}
+          onPrintToken={(token) => setSelectedPrintToken(token)}
+          onNavigateToLobby={() => setActiveTab('lobby')}
+          onIssueTokenForDoctor={(doctorId) => {
+            setTokenForm((prev) => ({ ...prev, doctorId }));
+            setActiveTab('tokens');
+          }}
+        />
       )}
 
       {/* Tab 5: Lobby Display Board */}
