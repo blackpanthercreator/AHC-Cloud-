@@ -18,6 +18,7 @@ import { AdminAuthModal } from './components/auth/AdminAuthModal';
 import { GeminiChatbotModal } from './components/gemini/GeminiChatbotModal';
 import { AudioTranscriberModal } from './components/gemini/AudioTranscriberModal';
 import { GeminiFloatingWidget } from './components/gemini/GeminiFloatingWidget';
+import { ExportReportsModal, ReportType } from './components/common/ExportReportsModal';
 import { AssistantRole } from './services/gemini';
 import {
   LogOut,
@@ -36,6 +37,7 @@ import {
   Lock,
   Sparkles,
   Mic,
+  Printer,
 } from 'lucide-react';
 
 export default function App() {
@@ -50,8 +52,13 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isGeminiChatOpen, setIsGeminiChatOpen] = useState(false);
   const [isGeminiTranscribeOpen, setIsGeminiTranscribeOpen] = useState(false);
-  const [geminiChatRole, setGeminiChatRole] = useState<AssistantRole>('clinical_consult');
+  const [geminiChatRole, setGeminiChatRole] = useState<AssistantRole>('hospital_info');
   const [geminiChatPrompt, setGeminiChatPrompt] = useState<string>('');
+  const [exportReportModal, setExportReportModal] = useState<{
+    isOpen: boolean;
+    type: ReportType;
+    patientId?: string;
+  }>({ isOpen: false, type: 'attendance' });
 
   // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Ctrl+J, Ctrl+M, Shift+?)
   useEffect(() => {
@@ -126,12 +133,20 @@ export default function App() {
       setIsGeminiTranscribeOpen(true);
     };
 
+    const handleOpenExportReports = (e: any) => {
+      const type = e.detail?.type || 'attendance';
+      const patientId = e.detail?.patientId;
+      setExportReportModal({ isOpen: true, type, patientId });
+    };
+
     window.addEventListener('ahc_open_gemini_chat', handleOpenChat);
     window.addEventListener('ahc_open_gemini_transcribe', handleOpenTranscribe);
+    window.addEventListener('ahc_open_export_reports', handleOpenExportReports);
 
     return () => {
       window.removeEventListener('ahc_open_gemini_chat', handleOpenChat);
       window.removeEventListener('ahc_open_gemini_transcribe', handleOpenTranscribe);
+      window.removeEventListener('ahc_open_export_reports', handleOpenExportReports);
     };
   }, []);
 
@@ -293,24 +308,27 @@ export default function App() {
               Live Sync Active
             </div>
 
-            {/* Gemini AI Assistant Trigger Button */}
+            {/* Gemini AI Hospital Assistant Trigger Button */}
             <button
-              onClick={() => setIsGeminiChatOpen(true)}
+              onClick={() => {
+                setGeminiChatRole('hospital_info');
+                setIsGeminiChatOpen(true);
+              }}
               className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/60 dark:to-emerald-950/60 hover:from-teal-100 hover:to-emerald-100 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
-              title="Open Gemini Clinical AI Assistant (Ctrl+J)"
+              title="Ask Gemini Hospital AI (Hospital info, timings, doctors, consultation - Ctrl+J)"
             >
               <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-12 transition-transform" />
-              <span className="hidden sm:inline">Gemini AI</span>
+              <span className="hidden sm:inline">Ask Hospital AI</span>
             </button>
 
             {/* Voice Transcribe Trigger Button */}
             <button
               onClick={() => setIsGeminiTranscribeOpen(true)}
-              className="hidden md:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
+              className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
               title="Transcribe Audio via Microphone (gemini-3.5-transcribe • Ctrl+M)"
             >
-              <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Transcribe</span>
+              <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+              <span className="hidden sm:inline">Transcribe</span>
             </button>
 
             {/* Global Command Palette / Search Trigger Button */}
@@ -324,6 +342,16 @@ export default function App() {
               <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400 font-bold">
                 Ctrl+K
               </kbd>
+            </button>
+
+            {/* Quick Export PDF Reports Button */}
+            <button
+              onClick={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
+              className="flex items-center gap-1.5 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 group"
+              title="Export Attendance Reports, Patient Records, and Financial Summaries as PDF"
+            >
+              <Printer className="w-3.5 h-3.5 text-teal-200 group-hover:rotate-12 transition-transform" />
+              <span className="hidden sm:inline">Export PDF</span>
             </button>
 
             {/* Night Shift Theme Toggle Switch */}
@@ -495,6 +523,16 @@ export default function App() {
         }}
         onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
       />
+
+      {/* Global Hospital PDF Export Modal */}
+      {exportReportModal.isOpen && (
+        <ExportReportsModal
+          initialReportType={exportReportModal.type}
+          initialPatientId={exportReportModal.patientId}
+          currentUser={isStaff ? staffData : null}
+          onClose={() => setExportReportModal((prev) => ({ ...prev, isOpen: false }))}
+        />
+      )}
     </div>
   );
 }

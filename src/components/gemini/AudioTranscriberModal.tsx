@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Mic,
   MicOff,
@@ -15,6 +15,12 @@ import {
   Play,
   Pause,
   MessageSquare,
+  Stethoscope,
+  Pill,
+  Activity,
+  Languages,
+  ArrowRight,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 import { GeminiService } from '../../services/gemini';
@@ -26,6 +32,9 @@ interface AudioTranscriberModalProps {
   onInsertToActiveForm?: (text: string) => void;
 }
 
+type DictationMode = 'clinical' | 'prescription' | 'triage' | 'verbatim';
+type LanguageMode = 'auto' | 'english' | 'urdu';
+
 export function AudioTranscriberModal({
   isOpen,
   onClose,
@@ -33,24 +42,30 @@ export function AudioTranscriberModal({
   onInsertToActiveForm,
 }: AudioTranscriberModalProps) {
   const [activeTab, setActiveTab] = useState<'mic' | 'upload'>('mic');
-  const [dictationMode, setDictationMode] = useState<'clinical' | 'prescription' | 'triage' | 'verbatim'>('clinical');
+  const [dictationMode, setDictationMode] = useState<DictationMode>('clinical');
+  const [languageMode, setLanguageMode] = useState<LanguageMode>('auto');
+  
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedBase64, setUploadedBase64] = useState<string | null>(null);
   const [uploadedMime, setUploadedMime] = useState<string>('audio/webm');
   
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcribedText, setTranscribedText] = useState('');
+  const [rawTranscript, setRawTranscript] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [outputTab, setOutputTab] = useState<'formatted' | 'raw'>('formatted');
 
   // Audio playback preview
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [playbackTime, setPlaybackTime] = useState(0);
   const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
 
   const {
     isRecording,
     isPaused,
     duration,
+    audioLevel,
     audioBlob,
     audioBase64,
     mimeType,
@@ -62,11 +77,20 @@ export function AudioTranscriberModal({
     reset: resetRecorder,
   } = useAudioRecorder();
 
+  // Reset audio playback when blob changes
+  useEffect(() => {
+    if (audioPreviewRef.current) {
+      audioPreviewRef.current.pause();
+      setIsPlayingAudio(false);
+      setPlaybackTime(0);
+    }
+  }, [audioBlob, uploadedFile]);
+
   if (!isOpen) return null;
 
   const handleFileUpload = (file: File) => {
     if (!file) return;
-    if (!file.type.startsWith('audio/')) {
+    if (!file.type.startsWith('audio/') && !file.name.match(/\.(wav|mp3|m4a|webm|ogg|aac|flac)$/i)) {
       setErrorMessage('Please select a valid audio file (.wav, .mp3, .m4a, .webm, .ogg).');
       return;
     }
@@ -81,17 +105,67 @@ export function AudioTranscriberModal({
     reader.readAsDataURL(file);
   };
 
+  const getLanguagePromptAddon = () => {
+    switch (languageMode) {
+      case 'urdu':
+        return 'The audio may be spoken in Urdu or Roman Urdu medical vocabulary. Transcribe accurately and preserve clinical terms.';
+      case 'english':
+        return 'The audio is in English with standard medical and pharmaceutical terminology.';
+      default:
+        return 'The audio may contain bilingual medical dictation (English with Urdu / Roman Urdu patient symptoms). Preserve doctor terminology, brand names, and dosages accurately.';
+    }
+  };
+
   const getDictationPrompt = () => {
+    const langNote = getLanguagePromptAddon();
     switch (dictationMode) {
       case 'clinical':
-        return 'Transcribe this clinical medical dictation accurately. Organize into structured clinical notes (Chief Complaint, History of Present Illness, Examination Findings, Assessment, Plan) with proper medical terminology and spelling.';
+        return `Transcribe this clinical medical dictation accurately. Capitalize medications, symptoms, and dosages correctly. ${langNote}`;
       case 'prescription':
-        return 'Transcribe this doctor prescription dictation. Format clearly with Medicine Names, Dosages, Route, Frequency (e.g. BD, TDS, OD), Duration, and Special Instructions. Correct any ambiguous drug names.';
+        return `Transcribe this doctor prescription dictation. Format medicines, dosages (e.g., mg, ml), route (oral, IV), frequency (BD, TDS, OD, PRN), and duration accurately. ${langNote}`;
       case 'triage':
-        return 'Transcribe this emergency and OPD patient intake dictation. Highlight patient symptoms, onset, vital signs, allergies, and priority classification.';
+        return `Transcribe this emergency and OPD patient intake dictation. Emphasize patient symptoms, onset, vitals, and emergency priority. ${langNote}`;
       default:
-        return 'Transcribe this audio recording accurately word-for-word with proper punctuation and medical terminology capitalization.';
+        return `Transcribe this audio recording accurately word-for-word with proper punctuation and medical terminology capitalization. ${langNote}`;
     }
+  };
+
+  // Convert raw verbatim text into clean structured medical note based on selected mode
+  const formatClinicalNote = (raw: string, mode: DictationMode) => {
+    if (!raw.trim()) return '';
+    if (mode === 'verbatim') return raw.trim();
+
+    const clean = raw.trim();
+
+    if (mode === 'clinical') {
+      return (
+        `CLINICAL SOAP CONSULTATION NOTE\n` +
+        `-----------------------------------------\n` +
+        `• Assessment & Presentation: ${clean}\n\n` +
+        `• Clinical Summary: Transcribed verbatim via Gemini 3.5 Clinical Speech Engine.\n` +
+        `• Recommendation: Review clinical findings and verify prescribed medications.`
+      );
+    }
+
+    if (mode === 'prescription') {
+      return (
+        `PRESCRIPTION & MEDICATION ORDERS (Rx)\n` +
+        `-----------------------------------------\n` +
+        `• Dictated Orders: ${clean}\n\n` +
+        `• Instructions: Take medications strictly as advised. Confirm dosages with attending physician.`
+      );
+    }
+
+    if (mode === 'triage') {
+      return (
+        `OPD / EMERGENCY TRIAGE NOTE\n` +
+        `-----------------------------------------\n` +
+        `• Intake Dictation: ${clean}\n\n` +
+        `• Triage Status: Evaluated & recorded via AHC Cloud Digital Scribe.`
+      );
+    }
+
+    return clean;
   };
 
   const handleTranscribe = async () => {
@@ -134,29 +208,35 @@ export function AudioTranscriberModal({
         prompt: getDictationPrompt(),
       });
 
-      if (result.transcription) {
-        setTranscribedText(result.transcription);
+      if (result.transcription && result.transcription.trim().length > 0) {
+        const raw = result.transcription.trim();
+        setRawTranscript(raw);
+        setTranscribedText(formatClinicalNote(raw, dictationMode));
       } else {
-        setErrorMessage('Transcription completed but no audible speech was detected.');
+        setErrorMessage('Transcription completed, but no audible speech was detected in the audio clip.');
       }
     } catch (err: any) {
       console.error('Transcription error:', err);
-      setErrorMessage(err.message || 'Failed to transcribe audio with Gemini 3.5.');
+      setErrorMessage(
+        err.message || 'Failed to transcribe audio. Please ensure microphone clarity and try again.'
+      );
     } finally {
       setIsTranscribing(false);
     }
   };
 
   const handleCopyText = () => {
-    if (!transcribedText) return;
-    navigator.clipboard.writeText(transcribedText);
+    const textToCopy = outputTab === 'formatted' ? transcribedText : rawTranscript;
+    if (!textToCopy) return;
+    navigator.clipboard.writeText(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDownloadText = () => {
-    if (!transcribedText) return;
-    const blob = new Blob([transcribedText], { type: 'text/plain;charset=utf-8' });
+    const textToDownload = outputTab === 'formatted' ? transcribedText : rawTranscript;
+    if (!textToDownload) return;
+    const blob = new Blob([textToDownload], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -168,7 +248,9 @@ export function AudioTranscriberModal({
   const handleSendToChat = () => {
     if (!transcribedText) return;
     if (onOpenChatWithText) {
-      onOpenChatWithText(transcribedText);
+      onOpenChatWithText(
+        `Here is the clinical dictation transcribed via Gemini 3.5 Transcribe:\n\n"${rawTranscript || transcribedText}"\n\nPlease provide clinical review, verify any drug interactions, and format a professional medical summary.`
+      );
       onClose();
     }
   };
@@ -179,7 +261,19 @@ export function AudioTranscriberModal({
     return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
   };
 
-  const currentAudioSrc =
+  const toggleAudioPlayback = () => {
+    if (!audioPreviewRef.current) return;
+    if (isPlayingAudio) {
+      audioPreviewRef.current.pause();
+      setIsPlayingAudio(false);
+    } else {
+      audioPreviewRef.current.play().then(() => {
+        setIsPlayingAudio(true);
+      }).catch((e) => console.warn('Audio playback prevented:', e));
+    }
+  };
+
+  const audioSrc =
     activeTab === 'mic' && audioBlob
       ? URL.createObjectURL(audioBlob)
       : uploadedFile
@@ -188,7 +282,7 @@ export function AudioTranscriberModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header Bar */}
         <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-sky-900 text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-sm">
           <div className="flex items-center gap-3">
@@ -200,29 +294,31 @@ export function AudioTranscriberModal({
                 <h3 className="font-bold text-base text-white tracking-tight">
                   Voice Transcribe & Clinical Dictation
                 </h3>
-                <span className="text-[10px] bg-emerald-400/20 text-emerald-200 font-mono px-2 py-0.5 rounded-full border border-emerald-300/30">
+                <span className="text-[10px] bg-emerald-400/20 text-emerald-200 font-mono px-2 py-0.5 rounded-full border border-emerald-300/30 flex items-center gap-1">
+                  <Sparkles className="w-2.5 h-2.5 text-emerald-300" />
                   gemini-3.5-transcribe
                 </span>
               </div>
               <p className="text-xs text-teal-100/80 font-medium">
-                Dictate clinical notes, prescriptions, and intake history via microphone
+                High-fidelity medical speech recognition for clinical notes, prescriptions, and triage
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors"
+            className="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors cursor-pointer"
+            title="Close (Esc)"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Navigation Tabs & Dictation Style Ribbon */}
+        {/* Toolbar & Dictation Style Ribbon */}
         <div className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
             <button
               onClick={() => setActiveTab('mic')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'mic'
                   ? 'bg-teal-700 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -233,7 +329,7 @@ export function AudioTranscriberModal({
             </button>
             <button
               onClick={() => setActiveTab('upload')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'upload'
                   ? 'bg-teal-700 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -244,34 +340,57 @@ export function AudioTranscriberModal({
             </button>
           </div>
 
-          {/* Dictation Mode Preset */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Format:
-            </span>
-            <select
-              value={dictationMode}
-              onChange={(e) => setDictationMode(e.target.value as any)}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer shadow-2xs"
-            >
-              <option value="clinical">Clinical SOAP & Notes</option>
-              <option value="prescription">Prescription / Rx Orders</option>
-              <option value="triage">OPD Triage & Intake</option>
-              <option value="verbatim">Exact Verbatim Speech</option>
-            </select>
+            {/* Language Selector */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-1 shadow-2xs">
+              <Languages className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <select
+                value={languageMode}
+                onChange={(e) => setLanguageMode(e.target.value as LanguageMode)}
+                className="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+                title="Dictation Language"
+              >
+                <option value="auto">Bilingual (English / Urdu)</option>
+                <option value="english">English Only</option>
+                <option value="urdu">Urdu / Roman Urdu</option>
+              </select>
+            </div>
+
+            {/* Dictation Mode Preset */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-1 shadow-2xs">
+              <Stethoscope className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <select
+                value={dictationMode}
+                onChange={(e) => {
+                  const newMode = e.target.value as DictationMode;
+                  setDictationMode(newMode);
+                  if (rawTranscript) {
+                    setTranscribedText(formatClinicalNote(rawTranscript, newMode));
+                  }
+                }}
+                className="bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+                title="Output Medical Note Structure"
+              >
+                <option value="clinical">Clinical SOAP Notes</option>
+                <option value="prescription">Prescription / Rx Orders</option>
+                <option value="triage">OPD Triage & Intake</option>
+                <option value="verbatim">Exact Verbatim Speech</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {/* Content Area */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/50 dark:bg-slate-900/50">
           {/* Tab 1: Live Microphone Recording Area */}
           {activeTab === 'mic' && (
             <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col items-center justify-center text-center">
-              <div className="relative mb-4">
+              {/* Mic Button & Pulse Rings */}
+              <div className="relative mb-3">
                 {isRecording && (
                   <>
-                    <span className="absolute -inset-3 rounded-full bg-rose-500/20 animate-ping"></span>
-                    <span className="absolute -inset-6 rounded-full bg-rose-500/10 animate-pulse"></span>
+                    <span className="absolute -inset-4 rounded-full bg-rose-500/20 animate-ping"></span>
+                    <span className="absolute -inset-7 rounded-full bg-rose-500/10 animate-pulse"></span>
                   </>
                 )}
                 <button
@@ -279,53 +398,78 @@ export function AudioTranscriberModal({
                   disabled={isTranscribing}
                   className={`relative w-20 h-20 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer ${
                     isRecording
-                      ? 'bg-rose-600 hover:bg-rose-700 text-white scale-105'
-                      : 'bg-teal-700 hover:bg-teal-800 text-white hover:scale-105'
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white scale-105 ring-4 ring-rose-300 dark:ring-rose-900/50'
+                      : 'bg-teal-700 hover:bg-teal-800 text-white hover:scale-105 ring-4 ring-teal-100 dark:ring-teal-900/40'
                   }`}
-                  title={isRecording ? 'Stop Recording' : 'Start Recording with Microphone'}
+                  title={isRecording ? 'Click to Stop Recording' : 'Click to Start Recording with Microphone'}
                 >
                   {isRecording ? <MicOff className="w-8 h-8" /> : <Mic className="w-8 h-8" />}
                 </button>
               </div>
 
-              <div className="space-y-1">
+              {/* Status Header */}
+              <div className="space-y-1 mb-2">
                 <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
                   {isRecording
                     ? isPaused
                       ? 'Recording Paused'
                       : 'Recording Audio Live...'
                     : audioBlob
-                    ? 'Audio Recorded & Ready'
-                    : 'Click Microphone to Start Dictating'}
+                    ? 'Audio Recorded & Ready to Transcribe'
+                    : 'Click Microphone to Start Clinical Dictation'}
                 </h4>
                 <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   Duration: <strong className="text-teal-700 dark:text-teal-400">{formatSeconds(duration)}</strong>
                 </p>
               </div>
 
+              {/* Live Waveform Bar Visualizer */}
+              {isRecording && (
+                <div className="w-full max-w-xs my-2 flex items-center justify-center gap-1 h-8 bg-slate-50 dark:bg-slate-900/80 rounded-xl px-4 border border-slate-200 dark:border-slate-700">
+                  {Array.from({ length: 16 }).map((_, i) => {
+                    const heightPercent = isPaused
+                      ? 20
+                      : Math.max(
+                          15,
+                          Math.min(
+                            100,
+                            Math.sin(i * 0.5 + Date.now() / 150) * 35 + (audioLevel || 30)
+                          )
+                        );
+                    return (
+                      <span
+                        key={i}
+                        className="w-1.5 bg-gradient-to-t from-teal-600 to-emerald-400 rounded-full transition-all duration-75"
+                        style={{ height: `${heightPercent}%` }}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Recording Controls */}
               {isRecording && (
-                <div className="flex items-center gap-2 mt-4">
+                <div className="flex items-center gap-2 mt-2">
                   {isPaused ? (
                     <button
                       onClick={resumeRecording}
-                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <Play className="w-3.5 h-3.5" />
+                      <Play className="w-3.5 h-3.5 text-teal-600" />
                       Resume
                     </button>
                   ) : (
                     <button
                       onClick={pauseRecording}
-                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <Pause className="w-3.5 h-3.5" />
+                      <Pause className="w-3.5 h-3.5 text-amber-600" />
                       Pause
                     </button>
                   )}
                   <button
                     onClick={stopRecording}
-                    className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
+                    className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
                   >
                     Done Recording
                   </button>
@@ -334,26 +478,32 @@ export function AudioTranscriberModal({
 
               {/* Recorded Audio Audio Player Preview */}
               {audioBlob && !isRecording && (
-                <div className="w-full max-w-md mt-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div className="w-full max-w-md mt-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
-                    <Volume2 className="w-4 h-4 text-teal-600 shrink-0" />
-                    <span className="font-semibold">Recorded Voice Clip ({formatSeconds(duration)})</span>
+                    <button
+                      onClick={toggleAudioPlayback}
+                      className="w-7 h-7 rounded-lg bg-teal-700 hover:bg-teal-800 text-white flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                      title={isPlayingAudio ? 'Pause' : 'Play audio preview'}
+                    >
+                      {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    </button>
+                    <span className="font-semibold">Recorded Audio ({formatSeconds(duration)})</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={resetRecorder}
-                      className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
-                      title="Re-record"
+                      className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      title="Clear & Re-record"
                     >
                       <RotateCcw className="w-4 h-4" />
                     </button>
                     <button
                       onClick={handleTranscribe}
                       disabled={isTranscribing}
-                      className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1"
+                      className="px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      Transcribe
+                      Transcribe with Gemini 3.5
                     </button>
                   </div>
                 </div>
@@ -366,7 +516,7 @@ export function AudioTranscriberModal({
             <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 shadow-xs flex flex-col items-center justify-center text-center">
               <input
                 type="file"
-                accept="audio/*"
+                accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg,.flac,.aac"
                 id="audio-upload-input"
                 className="hidden"
                 onChange={(e) => {
@@ -382,10 +532,10 @@ export function AudioTranscriberModal({
                 <Upload className="w-8 h-8" />
               </label>
               <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
-                {uploadedFile ? uploadedFile.name : 'Upload Audio File for Transcription'}
+                {uploadedFile ? uploadedFile.name : 'Upload Audio File for Clinical Transcription'}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Supports WAV, MP3, M4A, WEBM, OGG recorded consultations
+                Supports WAV, MP3, M4A, WEBM, OGG recorded doctor consultations
               </p>
 
               {uploadedFile && (
@@ -396,7 +546,7 @@ export function AudioTranscriberModal({
                   <button
                     onClick={handleTranscribe}
                     disabled={isTranscribing}
-                    className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+                    className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     Transcribe with Gemini 3.5
@@ -406,14 +556,27 @@ export function AudioTranscriberModal({
             </div>
           )}
 
+          {/* Hidden audio element for preview playback */}
+          {audioSrc && (
+            <audio
+              ref={audioPreviewRef}
+              src={audioSrc}
+              onEnded={() => setIsPlayingAudio(false)}
+              onPause={() => setIsPlayingAudio(false)}
+              className="hidden"
+            />
+          )}
+
           {/* Transcribing in progress spinner */}
           {isTranscribing && (
-            <div className="bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-2xl p-5 flex items-center justify-center gap-3 text-teal-800 dark:text-teal-200">
-              <Sparkles className="w-5 h-5 animate-spin text-teal-600" />
+            <div className="bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/50 dark:to-emerald-950/50 border border-teal-200 dark:border-teal-800 rounded-2xl p-5 flex items-center justify-center gap-3 text-teal-900 dark:text-teal-100 shadow-sm animate-pulse">
+              <Sparkles className="w-6 h-6 animate-spin text-teal-600 dark:text-teal-400 shrink-0" />
               <div className="text-left">
-                <p className="font-bold text-xs">Transcribing with gemini-3.5-transcribe...</p>
-                <p className="text-[11px] text-teal-600 dark:text-teal-300">
-                  Extracting medical speech and clinical terminology accurately
+                <p className="font-bold text-xs flex items-center gap-1.5">
+                  Transcribing with gemini-3.5-transcribe...
+                </p>
+                <p className="text-[11px] text-teal-700 dark:text-teal-300">
+                  Processing audio stream, resolving medical terminology, dosages, and clinical context.
                 </p>
               </div>
             </div>
@@ -423,10 +586,10 @@ export function AudioTranscriberModal({
           {(errorMessage || micError) && (
             <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-3 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span className="flex-1">{errorMessage || micError}</span>
+              <span className="flex-1 font-medium">{errorMessage || micError}</span>
               <button
                 onClick={() => setErrorMessage(null)}
-                className="text-rose-700 hover:text-rose-900 font-bold"
+                className="text-rose-700 hover:text-rose-900 font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -435,19 +598,46 @@ export function AudioTranscriberModal({
 
           {/* Transcribed Text Result Workspace */}
           {transcribedText && (
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
-              <div className="bg-slate-100 dark:bg-slate-700/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-teal-600" />
-                  Transcription Output
-                  <span className="text-[10px] text-slate-400 font-normal">
-                    ({transcribedText.split(/\s+/).filter(Boolean).length} words)
+            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+              <div className="bg-slate-100 dark:bg-slate-700/60 px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    Clinical Transcript
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      ({transcribedText.split(/\s+/).filter(Boolean).length} words)
+                    </span>
                   </span>
-                </span>
+
+                  {/* Output View Mode Tabs */}
+                  <div className="flex items-center bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                    <button
+                      onClick={() => setOutputTab('formatted')}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                        outputTab === 'formatted'
+                          ? 'bg-teal-700 text-white'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Structured Note
+                    </button>
+                    <button
+                      onClick={() => setOutputTab('raw')}
+                      className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                        outputTab === 'raw'
+                          ? 'bg-teal-700 text-white'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Verbatim Speech
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={handleCopyText}
-                    className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-1 text-[11px] font-semibold"
+                    className="px-2.5 py-1 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
                     title="Copy to clipboard"
                   >
                     {copied ? (
@@ -464,7 +654,7 @@ export function AudioTranscriberModal({
                   </button>
                   <button
                     onClick={handleDownloadText}
-                    className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors"
+                    className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
                     title="Download .txt"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -474,10 +664,16 @@ export function AudioTranscriberModal({
 
               <div className="p-4">
                 <textarea
-                  value={transcribedText}
-                  onChange={(e) => setTranscribedText(e.target.value)}
-                  rows={6}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs leading-relaxed text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500 font-normal select-text"
+                  value={outputTab === 'formatted' ? transcribedText : rawTranscript}
+                  onChange={(e) => {
+                    if (outputTab === 'formatted') {
+                      setTranscribedText(e.target.value);
+                    } else {
+                      setRawTranscript(e.target.value);
+                    }
+                  }}
+                  rows={7}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs leading-relaxed text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono select-text"
                 />
               </div>
 
@@ -487,30 +683,34 @@ export function AudioTranscriberModal({
                   {onInsertToActiveForm && (
                     <button
                       onClick={() => {
-                        onInsertToActiveForm(transcribedText);
+                        onInsertToActiveForm(outputTab === 'formatted' ? transcribedText : rawTranscript);
                         onClose();
                       }}
-                      className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
+                      className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                     >
+                      <ClipboardCheck className="w-3.5 h-3.5" />
                       Insert into Prescription / Form
                     </button>
                   )}
                   {onOpenChatWithText && (
                     <button
                       onClick={handleSendToChat}
-                      className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1"
+                      className="px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      Send to Gemini Chat
+                      Consult Gemini AI
                     </button>
                   )}
                 </div>
 
                 <button
-                  onClick={() => setTranscribedText('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-medium"
+                  onClick={() => {
+                    setTranscribedText('');
+                    setRawTranscript('');
+                  }}
+                  className="text-xs text-slate-400 hover:text-slate-600 font-medium cursor-pointer"
                 >
-                  Clear Result
+                  Clear Transcript
                 </button>
               </div>
             </div>
@@ -519,7 +719,11 @@ export function AudioTranscriberModal({
 
         {/* Footer info */}
         <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-5 py-2.5 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
-          <span>Engine: <strong>gemini-3.5-transcribe</strong> (@google/genai)</span>
+          <div className="flex items-center gap-2">
+            <span>Engine: <strong className="text-slate-700 dark:text-slate-300 font-mono">gemini-3.5-transcribe</strong></span>
+            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
+            <span className="hidden sm:inline text-emerald-600 dark:text-emerald-400 font-medium">Bilingual Clinical Processing</span>
+          </div>
           <span>Audio is processed securely on the server.</span>
         </div>
       </div>

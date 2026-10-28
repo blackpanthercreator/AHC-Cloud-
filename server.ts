@@ -127,10 +127,10 @@ app.post('/api/gemini/chat', async (req, res) => {
   }
 });
 
-// Audio Transcription endpoint using gemini-3.5-transcribe
+// Audio Transcription endpoint using gemini-3.5-transcribe with robust audio part extraction
 app.post('/api/gemini/transcribe', async (req, res) => {
   try {
-    const { audioData, mimeType, prompt } = req.body;
+    const { audioData, mimeType, prompt, format } = req.body;
 
     if (!audioData) {
       return res.status(400).json({ error: 'Audio data is required.' });
@@ -149,7 +149,11 @@ app.post('/api/gemini/transcribe', async (req, res) => {
     }
     cleanBase64 = cleanBase64.replace(/\s+/g, '');
 
-    const resolvedMime = mimeType || 'audio/webm';
+    // Normalize MIME type (strip parameters like ;codecs=opus)
+    let resolvedMime = mimeType || 'audio/webm';
+    if (resolvedMime.includes(';')) {
+      resolvedMime = resolvedMime.split(';')[0].trim();
+    }
 
     const audioPart = {
       inlineData: {
@@ -162,18 +166,50 @@ app.post('/api/gemini/transcribe', async (req, res) => {
       prompt ||
       'Transcribe this audio recording accurately word-for-word. If medical terminology, medicine names, dosages, clinical symptoms, or Urdu/English terms are spoken, format them accurately with standard clinical terminology.';
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.5-transcribe',
-      contents: {
-        parts: [audioPart, { text: instructionPrompt }],
-      },
-    });
+    let transcription = '';
+    let usedModel = 'gemini-3.5-transcribe';
 
-    const transcription = response.text || '';
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-transcribe',
+        contents: {
+          parts: [audioPart, { text: instructionPrompt }],
+        },
+      });
+
+      // Extract transcription text: gemini-3.5-transcribe returns text inside candidate parts
+      if (response.text) {
+        transcription = response.text;
+      } else if (response.candidates?.[0]?.content?.parts) {
+        for (const part of response.candidates[0].content.parts) {
+          if ((part as any).audioTranscription?.text) {
+            transcription += (transcription ? ' ' : '') + (part as any).audioTranscription.text;
+          } else if (part.text) {
+            transcription += (transcription ? ' ' : '') + part.text;
+          }
+        }
+      }
+    } catch (primaryErr: any) {
+      console.warn('[Gemini Transcribe primary model failed, attempting fallback]:', primaryErr?.message);
+      // Fallback model if primary experiences transient issues
+      try {
+        usedModel = 'gemini-3.8-flash';
+        const fallbackResponse = await ai.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: {
+            parts: [audioPart, { text: instructionPrompt }],
+          },
+        });
+        transcription = fallbackResponse.text || '';
+      } catch (fallbackErr: any) {
+        console.error('[Gemini Transcribe fallback failed]:', fallbackErr?.message);
+        throw primaryErr;
+      }
+    }
 
     return res.json({
       transcription: transcription.trim(),
-      model: 'gemini-3.5-transcribe',
+      model: usedModel,
     });
   } catch (error: any) {
     console.error('[Gemini Transcribe Error]:', error);

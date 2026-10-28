@@ -25,7 +25,25 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ currentPatie
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent('ahc_open_gemini_chat', {
+                  detail: {
+                    role: 'hospital_info',
+                    prompt: `Hello, I am patient ${currentPatient.name}. Can you tell me about hospital consultation fees, specialist doctors, diagnostic tests, and timings?`,
+                  },
+                })
+              );
+            }}
+            className="flex items-center gap-1.5 bg-gradient-to-r from-cyan-50 to-teal-50 hover:from-cyan-100 hover:to-teal-100 text-teal-900 text-xs font-bold px-3 py-2 rounded-lg border border-teal-300 transition-colors shadow-2xs cursor-pointer"
+            title="Ask any question about hospital timings, doctors, and services"
+          >
+            <Sparkles className="w-4 h-4 text-teal-600" />
+            Hospital Help Desk AI
+          </button>
+
           <button
             onClick={() => {
               window.dispatchEvent(
@@ -39,7 +57,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ currentPatie
             }}
             className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 text-teal-800 text-xs font-bold px-3 py-2 rounded-lg border border-teal-200 transition-colors shadow-2xs cursor-pointer"
           >
-            <Sparkles className="w-4 h-4 text-teal-600" />
+            <Heart className="w-4 h-4 text-rose-600" />
             AI Health Guide
           </button>
           <button

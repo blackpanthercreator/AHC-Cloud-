@@ -18,6 +18,7 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Sparkles,
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -32,6 +33,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [customerQuery, setCustomerQuery] = useState('');
+
+  const handleAskGemini = (promptText: string) => {
+    window.dispatchEvent(
+      new CustomEvent('ahc_open_gemini_chat', {
+        detail: {
+          role: 'hospital_info',
+          prompt: promptText || '',
+        },
+      })
+    );
+  };
 
   const handleStaffLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,9 +116,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
       {/* Header Bar */}
       <header className="p-6 max-w-7xl mx-auto w-full flex items-center justify-between relative z-10">
         <AHCLogo size="md" className="bg-white/95 rounded-xl px-3 py-1 shadow-md border border-slate-200 backdrop-blur-xs" showText={true} />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => handleAskGemini('')}
+            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 text-teal-300 border border-teal-500/40 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs hover:scale-105 cursor-pointer"
+            title="Ask questions about hospital timings, doctors, and services"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-teal-300 animate-pulse" />
+            <span>Ask Hospital AI</span>
+          </button>
           <ThemeToggle showLabel={true} />
-          <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-teal-300 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1.5 rounded-full">
+          <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-teal-300 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1.5 rounded-full">
             <ShieldCheck className="w-4 h-4" /> 256-Bit Encrypted Healthcare Portal
           </div>
         </div>
@@ -293,6 +315,99 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
           <div className="mt-6 pt-4 border-t border-slate-700/60 text-[11px] text-slate-400 text-center flex items-center justify-center gap-2">
             <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" />
             <span>Authorized hospital personnel and registered patients only.</span>
+          </div>
+        </div>
+
+        {/* Customer Hospital Questions & Information Section (Gemini AI Powered) */}
+        <div className="mt-6 bg-slate-800/85 border border-teal-500/30 rounded-3xl p-5 shadow-2xl backdrop-blur-md">
+          <div className="flex items-start justify-between gap-3 mb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-300 shrink-0 shadow-inner">
+                <Sparkles className="w-4 h-4 text-teal-300 animate-pulse" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
+                  Customer Hospital Information Desk
+                  <span className="text-[10px] bg-gradient-to-r from-teal-500/30 to-emerald-500/30 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/40 font-mono font-bold">
+                    Gemini AI
+                  </span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Have a question about our hospital? Ask Gemini AI for immediate, professional answers.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Clickable Customer Prompt Chips */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3.5">
+            {[
+              {
+                text: 'What are the OPD clinic timings and doctor consultation fees?',
+                icon: '⏰',
+              },
+              {
+                text: 'Which specialist doctors are available and what are their room numbers?',
+                icon: '🩺',
+              },
+              {
+                text: 'What diagnostic lab tests & checkup packages do you offer?',
+                icon: '🧪',
+              },
+              {
+                text: 'How do I book Home Nursing visits for elder care in Lahore?',
+                icon: '🏠',
+              },
+              {
+                text: 'Where is the hospital located and what are the emergency numbers?',
+                icon: '📍',
+              },
+              {
+                text: 'How does the online Patient Portal work to view reports and bills?',
+                icon: '📱',
+              },
+            ].map((item, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleAskGemini(item.text)}
+                className="text-left text-[11px] font-medium text-slate-300 hover:text-white bg-slate-900/80 hover:bg-teal-950/60 border border-slate-700/70 hover:border-teal-500/50 rounded-xl p-2.5 transition-all flex items-start gap-2 group cursor-pointer shadow-xs hover:shadow-teal-500/10"
+              >
+                <span className="text-sm shrink-0">{item.icon}</span>
+                <span className="line-clamp-2 leading-relaxed">{item.text}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Direct Custom Query Input */}
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Ask anything (e.g. Do you have an ENT specialist? What are your lab timings?)..."
+              value={customerQuery}
+              onChange={(e) => setCustomerQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && customerQuery.trim()) {
+                  e.preventDefault();
+                  handleAskGemini(customerQuery);
+                }
+              }}
+              className="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (customerQuery.trim()) {
+                  handleAskGemini(customerQuery);
+                } else {
+                  handleAskGemini('Can you give me an overview of AHC Cloud Medical & Healthcare Complex services and doctors?');
+                }
+              }}
+              className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-teal-600/20 flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>Ask AI</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </main>

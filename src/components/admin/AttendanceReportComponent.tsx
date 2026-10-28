@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { AHCLogo } from '../common/AHCLogo';
 import { AlShaafiWatermark } from '../common/PrintModal';
+import { ExportReportsModal } from '../common/ExportReportsModal';
 
 interface AttendanceReportComponentProps {
   currentUser?: StaffUser;
@@ -119,6 +120,7 @@ export const AttendanceReportComponent: React.FC<AttendanceReportComponentProps>
   const [bulkClockIn, setBulkClockIn] = useState('08:00 AM');
   const [bulkClockOut, setBulkClockOut] = useState('04:00 PM');
   const [bulkRemarks, setBulkRemarks] = useState('Bulk entry saved by Admin');
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Load and subscribe to store
   const fetchData = () => {
@@ -540,11 +542,12 @@ export const AttendanceReportComponent: React.FC<AttendanceReportComponentProps>
           </button>
 
           <button
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+            onClick={() => setIsExportModalOpen(true)}
+            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all shadow-xs cursor-pointer"
+            title="Export official printable A4 Attendance Statement as PDF"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Sheet</span>
+            <span>Export Attendance PDF</span>
           </button>
         </div>
       </div>
@@ -1569,6 +1572,15 @@ export const AttendanceReportComponent: React.FC<AttendanceReportComponentProps>
           1-B, Guldasht Town Zarar Shaheed Road Lahore Cantt.
         </p>
       </div>
+
+      {/* Official Export Reports Modal */}
+      {isExportModalOpen && (
+        <ExportReportsModal
+          initialReportType="attendance"
+          currentUser={currentUser}
+          onClose={() => setIsExportModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

@@ -4,6 +4,7 @@ export interface AudioRecorderState {
   isRecording: boolean;
   isPaused: boolean;
   duration: number; // in seconds
+  audioLevel: number; // 0 to 100
   audioBlob: Blob | null;
   audioBase64: string | null;
   mimeType: string;
@@ -14,6 +15,7 @@ export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [duration, setDuration] = useState(0);
+  const [audioLevel, setAudioLevel] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioBase64, setAudioBase64] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState('audio/webm');
@@ -23,11 +25,69 @@ export function useAudioRecorder() {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animFrameRef = useRef<number | null>(null);
 
   const clearTimer = () => {
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  };
+
+  const stopAudioLevelMeter = () => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      try {
+        audioContextRef.current.close();
+      } catch (e) {
+        // ignore
+      }
+      audioContextRef.current = null;
+    }
+    analyserRef.current = null;
+    setAudioLevel(0);
+  };
+
+  const startAudioLevelMeter = (stream: MediaStream) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const audioCtx = new AudioCtx();
+      audioContextRef.current = audioCtx;
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.5;
+      analyserRef.current = analyser;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const updateLevel = () => {
+        if (!analyserRef.current) return;
+        analyserRef.current.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / dataArray.length;
+        const normalized = Math.min(100, Math.round((average / 128) * 100));
+        setAudioLevel(normalized);
+
+        animFrameRef.current = requestAnimationFrame(updateLevel);
+      };
+
+      updateLevel();
+    } catch (e) {
+      console.warn('AudioContext level meter initialization failed:', e);
     }
   };
 
@@ -37,6 +97,7 @@ export function useAudioRecorder() {
     setAudioBase64(null);
     chunksRef.current = [];
     setDuration(0);
+    setAudioLevel(0);
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -58,6 +119,8 @@ export function useAudioRecorder() {
       if (typeof MediaRecorder.isTypeSupported === 'function') {
         if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
           selectedMime = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+          selectedMime = 'audio/webm';
         } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
           selectedMime = 'audio/mp4';
         } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
@@ -92,6 +155,7 @@ export function useAudioRecorder() {
           streamRef.current.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
         }
+        stopAudioLevelMeter();
         setIsRecording(false);
         setIsPaused(false);
         clearTimer();
@@ -100,6 +164,9 @@ export function useAudioRecorder() {
       recorder.start(250); // Slice every 250ms
       setIsRecording(true);
       setIsPaused(false);
+
+      // Start live volume / sound wave analyzer
+      startAudioLevelMeter(stream);
 
       clearTimer();
       timerRef.current = window.setInterval(() => {
@@ -118,6 +185,7 @@ export function useAudioRecorder() {
       setError(msg);
       setIsRecording(false);
       setIsPaused(false);
+      stopAudioLevelMeter();
       clearTimer();
     }
   }, []);
@@ -169,6 +237,7 @@ export function useAudioRecorder() {
 
   const reset = useCallback(() => {
     clearTimer();
+    stopAudioLevelMeter();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
@@ -179,6 +248,7 @@ export function useAudioRecorder() {
     setIsRecording(false);
     setIsPaused(false);
     setDuration(0);
+    setAudioLevel(0);
     setAudioBlob(null);
     setAudioBase64(null);
     setError(null);
@@ -187,6 +257,7 @@ export function useAudioRecorder() {
   useEffect(() => {
     return () => {
       clearTimer();
+      stopAudioLevelMeter();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
       }
@@ -197,6 +268,7 @@ export function useAudioRecorder() {
     isRecording,
     isPaused,
     duration,
+    audioLevel,
     audioBlob,
     audioBase64,
     mimeType,

@@ -120,7 +120,9 @@ html.dark .hover\:bg-slate-50:hover {
     html.dark .print-modal-box,
     html.dark .print-modal-backdrop,
     html.dark #printable-letterhead-content,
-    html.dark .printable-medical-record {
+    html.dark .printable-medical-record,
+    html.dark #printable-export-report-content,
+    html.dark .printable-export-report {
       background: #ffffff !important;
       background-color: #ffffff !important;
       color: #000000 !important;
@@ -154,7 +156,11 @@ html.dark .hover\:bg-slate-50:hover {
     .print-a4-sheet,
     .print-a4-sheet *,
     .printable-medical-record,
-    .printable-medical-record * {
+    .printable-medical-record *,
+    #printable-export-report-content,
+    #printable-export-report-content *,
+    .printable-export-report,
+    .printable-export-report * {
       visibility: visible !important;
     }
 

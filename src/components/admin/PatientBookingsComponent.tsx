@@ -22,9 +22,11 @@ import {
   Eye,
   FileText,
 } from 'lucide-react';
+import { ExportReportsModal } from '../common/ExportReportsModal';
 
 export const PatientBookingsComponent: React.FC = () => {
   const [bookings, setBookings] = useState<any[]>([]);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'OPD Token' | 'Home Nursing'>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterDate, setFilterDate] = useState<'all' | 'today' | 'week'>('all');
@@ -294,6 +296,15 @@ export const PatientBookingsComponent: React.FC = () => {
             </button>
 
             <button
+              onClick={() => setIsExportModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+              title="Export Patient Clinical Records as PDF"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Export Patient PDF</span>
+            </button>
+
+            <button
               onClick={loadData}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
               title="Refresh Bookings"
@@ -530,6 +541,14 @@ export const PatientBookingsComponent: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Patient PDF Export Modal */}
+      {isExportModalOpen && (
+        <ExportReportsModal
+          initialReportType="patients"
+          onClose={() => setIsExportModalOpen(false)}
+        />
       )}
     </div>
   );

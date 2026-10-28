@@ -45,7 +45,7 @@ interface GeminiChatbotModalProps {
 export function GeminiChatbotModal({
   isOpen,
   onClose,
-  initialRole = 'clinical_consult',
+  initialRole = 'hospital_info',
   initialPrompt = '',
   onInsertText,
 }: GeminiChatbotModalProps) {
@@ -105,6 +105,12 @@ export function GeminiChatbotModal({
       setInputPrompt(initialPrompt);
     }
   }, [initialPrompt]);
+
+  useEffect(() => {
+    if (initialRole) {
+      setSelectedRole(initialRole);
+    }
+  }, [initialRole]);
 
   const currentPreset = ROLE_PRESETS[selectedRole] || ROLE_PRESETS.clinical_consult;
 
@@ -223,6 +229,8 @@ export function GeminiChatbotModal({
 
   const getRoleIcon = (roleId: AssistantRole) => {
     switch (roleId) {
+      case 'hospital_info':
+        return <Building className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />;
       case 'clinical_consult':
         return <Stethoscope className="w-4 h-4 text-teal-600" />;
       case 'opd_triage':
@@ -256,14 +264,18 @@ export function GeminiChatbotModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-sm sm:text-base leading-tight tracking-tight text-white flex items-center gap-1.5">
-                  AHC Cloud Gemini Clinical AI
+                  {selectedRole === 'hospital_info'
+                    ? 'AHC Cloud Hospital Information & Help Desk'
+                    : 'AHC Cloud Gemini Medical AI'}
                 </h3>
                 <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30">
-                  v2.4
+                  Gemini 3.8 Flash
                 </span>
               </div>
               <p className="text-xs text-teal-100/80 font-medium">
-                Multi-Turn Medical Consultation & Transcription Hub
+                {selectedRole === 'hospital_info'
+                  ? 'Ask any question about hospital timings, doctors, consultation fees & lab services'
+                  : 'Multi-Turn Medical Consultation & Transcription Hub'}
               </p>
             </div>
           </div>
