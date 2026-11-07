@@ -19,6 +19,8 @@ import { GeminiChatbotModal } from './components/gemini/GeminiChatbotModal';
 import { AudioTranscriberModal } from './components/gemini/AudioTranscriberModal';
 import { GeminiFloatingWidget } from './components/gemini/GeminiFloatingWidget';
 import { ExportReportsModal, ReportType } from './components/common/ExportReportsModal';
+import { Windows11Taskbar } from './components/common/Windows11Taskbar';
+import { LiquidAmbientBackground } from './components/common/LiquidAmbientBackground';
 import { AssistantRole } from './services/gemini';
 import {
   LogOut,
@@ -163,19 +165,39 @@ export default function App() {
     }
   }, [currentUser, activePortalRole]);
 
-  // Keep currentUser state in sync when store updates profile photo or user info
+  // Keep currentUser state in sync only when user info actually changes
   useEffect(() => {
     const unsubscribe = store.subscribe(() => {
       if (currentUser) {
         if (currentUser.type === 'staff') {
           const updated = store.getStaff().find((s) => s.id === currentUser.data.id);
           if (updated) {
-            setCurrentUser({ type: 'staff', data: updated });
+            const cur = currentUser.data as StaffUser;
+            if (
+              updated.name !== cur.name ||
+              updated.role !== cur.role ||
+              updated.photoUrl !== cur.photoUrl ||
+              updated.department !== cur.department ||
+              updated.phone !== cur.phone ||
+              updated.isReceptionistAndAdmin !== cur.isReceptionistAndAdmin ||
+              updated.password !== cur.password
+            ) {
+              setCurrentUser({ type: 'staff', data: updated });
+            }
           }
         } else {
           const updated = store.getPatients().find((p) => p.id === currentUser.data.id);
           if (updated) {
-            setCurrentUser({ type: 'patient', data: updated });
+            const cur = currentUser.data as Patient;
+            if (
+              updated.name !== cur.name ||
+              updated.photoUrl !== cur.photoUrl ||
+              updated.phone !== cur.phone ||
+              updated.cnic !== cur.cnic ||
+              updated.pin !== cur.pin
+            ) {
+              setCurrentUser({ type: 'patient', data: updated });
+            }
           }
         }
       }
@@ -198,6 +220,8 @@ export default function App() {
     }
   };
 
+  const [selectedLoginRole, setSelectedLoginRole] = useState<Role | 'portal'>('receptionist');
+
   const handleLogout = () => {
     setCurrentUser(null);
     setActivePortalRole(null);
@@ -205,7 +229,84 @@ export default function App() {
   };
 
   if (!currentUser || !activePortalRole) {
-    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <div className="relative min-h-screen selection:bg-teal-500 selection:text-white pb-24 flex flex-col justify-between">
+        {/* Windows 11 Liquid Glass Ambient Gradient & Floating Orbs */}
+        <LiquidAmbientBackground />
+
+        <LoginPage
+          onLoginSuccess={handleLoginSuccess}
+          initialRole={selectedLoginRole}
+        />
+
+        {/* Windows 11 Liquid Glass Taskbar */}
+        <Windows11Taskbar
+          currentUser={null}
+          activePortalRole={null}
+          onSwitchRole={(role) => {
+            setSelectedLoginRole(role);
+            if (role === 'admin') {
+              setIsAdminModalOpen(true);
+            }
+          }}
+          onOpenGeminiChat={(role, prompt) => {
+            if (role) setGeminiChatRole(role);
+            if (prompt) setGeminiChatPrompt(prompt);
+            setIsGeminiChatOpen(true);
+          }}
+          onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenExportReports={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
+          onLogout={() => {}}
+        />
+
+        {/* Global Modals for Unauthenticated Visitors */}
+        <AdminAuthModal
+          isOpen={isAdminModalOpen}
+          onClose={() => setIsAdminModalOpen(false)}
+          onLoginSuccess={(user, role) => handleLoginSuccess(user, role)}
+        />
+
+        <GeminiChatbotModal
+          isOpen={isGeminiChatOpen}
+          onClose={() => {
+            setIsGeminiChatOpen(false);
+            setGeminiChatPrompt('');
+          }}
+          initialRole={geminiChatRole}
+          initialPrompt={geminiChatPrompt}
+        />
+
+        <AudioTranscriberModal
+          isOpen={isGeminiTranscribeOpen}
+          onClose={() => setIsGeminiTranscribeOpen(false)}
+          onOpenChatWithText={(text) => {
+            setGeminiChatPrompt(text);
+            setIsGeminiChatOpen(true);
+          }}
+        />
+
+        <CommandPaletteModal
+          isOpen={isCommandPaletteOpen}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          currentUser={null}
+          activePortalRole={null}
+          onRoleSwitch={(role) => {
+            setSelectedLoginRole(role);
+            if (role === 'admin') setIsAdminModalOpen(true);
+          }}
+        />
+
+        {exportReportModal.isOpen && (
+          <ExportReportsModal
+            initialReportType={exportReportModal.type}
+            initialPatientId={exportReportModal.patientId}
+            currentUser={null}
+            onClose={() => setExportReportModal((prev) => ({ ...prev, isOpen: false }))}
+          />
+        )}
+      </div>
+    );
   }
 
   const isStaff = currentUser.type === 'staff';
@@ -213,9 +314,12 @@ export default function App() {
   const patientData = !isStaff ? (currentUser.data as Patient) : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 flex flex-col justify-between">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 flex flex-col justify-between relative pb-24">
+      {/* Windows 11 Liquid Glass Ambient Gradient & Floating Orbs */}
+      <LiquidAmbientBackground />
+
       {/* Universal Professional Polish Top Application Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+      <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <AHCLogo size="md" showText={true} />
@@ -456,7 +560,7 @@ export default function App() {
       <ToastContainer />
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 text-slate-500 text-[11px] py-3.5 px-6">
+      <footer className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] py-3.5 px-6 mb-14 sm:mb-16">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>© 2026 AHC Cloud • Hospital Management Ecosystem • <strong>www.AHC Cloud.com.pk</strong></p>
           <div className="flex flex-wrap items-center gap-3">
@@ -533,6 +637,25 @@ export default function App() {
           onClose={() => setExportReportModal((prev) => ({ ...prev, isOpen: false }))}
         />
       )}
+
+      {/* Windows 11 Liquid Acrylic Taskbar */}
+      <Windows11Taskbar
+        currentUser={currentUser}
+        activePortalRole={activePortalRole}
+        onSwitchRole={(role) => {
+          setActivePortalRole(role);
+          localStorage.setItem('ahc_active_role', role);
+        }}
+        onOpenGeminiChat={(role, prompt) => {
+          if (role) setGeminiChatRole(role);
+          if (prompt) setGeminiChatPrompt(prompt);
+          setIsGeminiChatOpen(true);
+        }}
+        onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onOpenExportReports={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
+        onLogout={handleLogout}
+      />
     </div>
   );
 }

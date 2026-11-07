@@ -127,8 +127,10 @@ export const QueueTrackerComponent: React.FC<QueueTrackerComponentProps> = ({
   const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
 
   // Load latest data from store
-  const refreshData = () => {
-    setIsRefreshing(true);
+  const refreshData = (showSpinner = false) => {
+    if (showSpinner) {
+      setIsRefreshing(true);
+    }
     const freshTokens = store.getTokens();
     const freshStaff = store.getStaff();
     const freshPatients = store.getPatients();
@@ -139,16 +141,18 @@ export const QueueTrackerComponent: React.FC<QueueTrackerComponentProps> = ({
     setLastRefreshedAt(new Date());
     setSecondsAgo(0);
 
-    setTimeout(() => {
-      setIsRefreshing(false);
-    }, 400);
+    if (showSpinner) {
+      setTimeout(() => {
+        setIsRefreshing(false);
+      }, 300);
+    }
   };
 
   // Initial load and store subscription (Firestore + LocalStorage)
   useEffect(() => {
-    refreshData();
+    refreshData(false);
     const unsubscribe = store.subscribe(() => {
-      refreshData();
+      refreshData(false);
     });
     return () => unsubscribe();
   }, []);
@@ -157,7 +161,7 @@ export const QueueTrackerComponent: React.FC<QueueTrackerComponentProps> = ({
   useEffect(() => {
     if (autoRefreshInterval <= 0) return;
     const interval = setInterval(() => {
-      refreshData();
+      refreshData(false);
     }, autoRefreshInterval * 1000);
 
     return () => clearInterval(interval);
@@ -168,7 +172,7 @@ export const QueueTrackerComponent: React.FC<QueueTrackerComponentProps> = ({
     const timer = setInterval(() => {
       setCurrentTimestamp(Date.now());
       setSecondsAgo(Math.floor((Date.now() - lastRefreshedAt.getTime()) / 1000));
-    }, 1000);
+    }, 10000);
     return () => clearInterval(timer);
   }, [lastRefreshedAt]);
 
@@ -423,7 +427,7 @@ export const QueueTrackerComponent: React.FC<QueueTrackerComponentProps> = ({
 
             {/* Manual Refresh Button */}
             <button
-              onClick={refreshData}
+              onClick={() => refreshData(true)}
               disabled={isRefreshing}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
                 isRefreshing

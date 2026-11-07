@@ -277,13 +277,19 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       }
     };
 
+    const handleOpenQueueShortcut = () => {
+      setActiveTab('queue');
+    };
+
     window.addEventListener('ahc_action_new_patient', handleNewPatientShortcut);
     window.addEventListener('ahc_action_search_patient', handleSearchPatientShortcut);
+    window.addEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
 
     return () => {
       unsubscribe();
       window.removeEventListener('ahc_action_new_patient', handleNewPatientShortcut);
       window.removeEventListener('ahc_action_search_patient', handleSearchPatientShortcut);
+      window.removeEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
     };
   }, []);
 

@@ -820,13 +820,57 @@ export function deduplicateById<T extends { id?: string | number }>(items: T[]):
 
 class StoreService {
   private listeners: Array<() => void> = [];
-  private isNotifying = false;
-  private hasPendingNotify = false;
+  private notifyScheduled = false;
   private lastSyncedJson: Record<string, string> = {};
+  private cache: Record<string, any> = {};
+  private cachedFinancials: any = null;
+  private cachedPatientBookings: any = null;
 
   constructor() {
     this.initLocalStorage();
     this.initFirestoreSync();
+  }
+
+  private getCollection<T>(key: string, lsKey: string, initial: T): T {
+    if (this.cache[key] !== undefined) {
+      return this.cache[key];
+    }
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(lsKey) : null;
+      if (!raw) {
+        const clean = Array.isArray(initial) ? (deduplicateById(initial as any) as any) : initial;
+        this.cache[key] = clean;
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(lsKey, JSON.stringify(clean));
+        }
+        return clean;
+      }
+      const parsed = JSON.parse(raw);
+      const clean = Array.isArray(parsed) ? (deduplicateById(parsed) as any) : parsed;
+      this.cache[key] = clean;
+      return clean;
+    } catch {
+      const clean = Array.isArray(initial) ? (deduplicateById(initial as any) as any) : initial;
+      this.cache[key] = clean;
+      return clean;
+    }
+  }
+
+  private setCollection<T>(key: string, lsKey: string, data: T) {
+    const cleanData = Array.isArray(data) ? (deduplicateById(data as any) as any) : data;
+    this.cache[key] = cleanData;
+    if (key === 'tokens' || key === 'bills' || key === 'home_nursing' || key === 'expenses') {
+      this.cachedFinancials = null;
+      this.cachedPatientBookings = null;
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(lsKey, JSON.stringify(cleanData));
+      }
+    } catch (e) {
+      console.warn(`[Store] LocalStorage write error for ${lsKey}:`, e);
+    }
+    this.syncToFirestore(key, cleanData);
   }
 
   private initFirestoreSync() {
@@ -861,10 +905,17 @@ class StoreService {
                   ? deduplicateById(remoteData.data)
                   : remoteData.data;
                 const remoteJson = JSON.stringify(cleanData);
-                const localJson = localStorage.getItem(lsKey);
-                if (remoteJson !== localJson && remoteJson !== this.lastSyncedJson[key]) {
+                const localJson = this.lastSyncedJson[key] || (typeof localStorage !== 'undefined' ? localStorage.getItem(lsKey) : null);
+                if (remoteJson !== localJson) {
                   this.lastSyncedJson[key] = remoteJson;
-                  localStorage.setItem(lsKey, remoteJson);
+                  this.cache[key] = cleanData;
+                  if (key === 'tokens' || key === 'bills' || key === 'home_nursing' || key === 'expenses') {
+                    this.cachedFinancials = null;
+                    this.cachedPatientBookings = null;
+                  }
+                  if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem(lsKey, remoteJson);
+                  }
                   this.notify();
                 }
               }
@@ -872,6 +923,7 @@ class StoreService {
               const currentLocal = localStorage.getItem(lsKey);
               const valToSeed = currentLocal ? JSON.parse(currentLocal) : initial;
               const cleanSeed = Array.isArray(valToSeed) ? deduplicateById(valToSeed) : valToSeed;
+              this.cache[key] = cleanSeed;
               setDoc(docRef, {
                 data: sanitizeForFirestore(cleanSeed),
                 updatedAt: new Date().toISOString(),
@@ -1064,12 +1116,10 @@ class StoreService {
   }
 
   private notify() {
-    if (this.isNotifying) {
-      this.hasPendingNotify = true;
-      return;
-    }
-    this.isNotifying = true;
-    try {
+    if (this.notifyScheduled) return;
+    this.notifyScheduled = true;
+    queueMicrotask(() => {
+      this.notifyScheduled = false;
       const currentListeners = [...this.listeners];
       currentListeners.forEach((listener) => {
         try {
@@ -1085,27 +1135,16 @@ class StoreService {
       } catch (err) {
         // ignore dispatch error
       }
-    } finally {
-      this.isNotifying = false;
-      if (this.hasPendingNotify) {
-        this.hasPendingNotify = false;
-        this.notify();
-      }
-    }
+    });
   }
 
   // --- Staff Management ---
   public getStaff(): StaffUser[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_staff') || '[]');
-      return deduplicateById(list);
-    } catch {
-      return INITIAL_STAFF;
-    }
+    return this.getCollection<StaffUser[]>('staff', 'ahc_staff', INITIAL_STAFF);
   }
 
   public addStaff(staff: Omit<StaffUser, 'id'>): StaffUser {
-    const all = this.getStaff();
+    const all = [...this.getStaff()];
     const existingIds = new Set(all.map((s) => s.id));
     let num = all.length + 1;
     let id = `STF-${String(num).padStart(3, '0')}`;
@@ -1118,9 +1157,7 @@ class StoreService {
       id,
     };
     all.push(newStaff);
-    const cleanStaff = deduplicateById(all);
-    localStorage.setItem('ahc_staff', JSON.stringify(cleanStaff));
-    this.syncToFirestore('staff', cleanStaff);
+    this.setCollection('staff', 'ahc_staff', all);
     saveStaffToSupabase(newStaff).catch((err) => console.warn('[Supabase] Staff add sync notice:', err));
     this.notify();
     this.addToast('Staff Registered', `Added ${newStaff.name} as ${newStaff.role.toUpperCase()}`, 'info');
@@ -1129,32 +1166,24 @@ class StoreService {
 
   public updateStaff(staff: StaffUser) {
     const all = this.getStaff().map((s) => (s.id === staff.id ? staff : s));
-    const cleanStaff = deduplicateById(all);
-    localStorage.setItem('ahc_staff', JSON.stringify(cleanStaff));
-    this.syncToFirestore('staff', cleanStaff);
+    this.setCollection('staff', 'ahc_staff', all);
     saveStaffToSupabase(staff).catch((err) => console.warn('[Supabase] Staff update sync notice:', err));
     this.notify();
   }
 
   public deleteStaff(id: string) {
     const all = this.getStaff().filter((s) => s.id !== id);
-    localStorage.setItem('ahc_staff', JSON.stringify(all));
-    this.syncToFirestore('staff', all);
+    this.setCollection('staff', 'ahc_staff', all);
     this.notify();
   }
 
   // --- Patient Management ---
   public getPatients(): Patient[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_patients') || '[]');
-      return deduplicateById(list);
-    } catch {
-      return INITIAL_PATIENTS;
-    }
+    return this.getCollection<Patient[]>('patients', 'ahc_patients', INITIAL_PATIENTS);
   }
 
   public registerPatient(patientData: Omit<Patient, 'id' | 'registeredAt'> & { registeredAt?: string }): Patient {
-    const all = this.getPatients();
+    const all = [...this.getPatients()];
     const existingIds = new Set(all.map((p) => p.id));
     let nextNum = 1001 + all.length;
     let id = `PAT-${nextNum}`;
@@ -1178,9 +1207,7 @@ class StoreService {
       registeredAt: finalRegDate,
     };
     all.unshift(newPatient);
-    const cleanPatients = deduplicateById(all);
-    localStorage.setItem('ahc_patients', JSON.stringify(cleanPatients));
-    this.syncToFirestore('patients', cleanPatients);
+    this.setCollection('patients', 'ahc_patients', all);
     savePatientToSupabase(newPatient).catch((err) => console.warn('[Supabase] Patient register sync notice:', err));
     this.notify();
 
@@ -1205,9 +1232,7 @@ class StoreService {
 
   public updatePatient(patient: Patient) {
     const all = this.getPatients().map((p) => (p.id === patient.id ? patient : p));
-    const cleanPatients = deduplicateById(all);
-    localStorage.setItem('ahc_patients', JSON.stringify(cleanPatients));
-    this.syncToFirestore('patients', cleanPatients);
+    this.setCollection('patients', 'ahc_patients', all);
     savePatientToSupabase(patient).catch((err) => console.warn('[Supabase] Patient update sync notice:', err));
     this.notify();
     this.addToast('Patient Updated', `Updated details for ${patient.name} (${patient.id})`, 'info', 'Admin');
@@ -1215,20 +1240,14 @@ class StoreService {
 
   public deletePatient(id: string) {
     const all = this.getPatients().filter((p) => p.id !== id);
-    localStorage.setItem('ahc_patients', JSON.stringify(all));
-    this.syncToFirestore('patients', all);
+    this.setCollection('patients', 'ahc_patients', all);
     this.notify();
     this.addToast('Patient Record Removed', `Deleted patient record ${id}`, 'warning', 'Admin');
   }
 
   // --- Tokens & Queue ---
   public getTokens(): Token[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_tokens') || '[]');
-      return deduplicateById(list);
-    } catch {
-      return INITIAL_TOKENS;
-    }
+    return this.getCollection<Token[]>('tokens', 'ahc_tokens', INITIAL_TOKENS);
   }
 
   public generateToken(tokenData: {
@@ -1243,7 +1262,7 @@ class StoreService {
     discount: number;
     notes?: string;
   }): Token {
-    const allTokens = this.getTokens();
+    const allTokens = [...this.getTokens()];
     const todayTokens = allTokens.filter((t) =>
       new Date(t.createdAt).toDateString() === new Date().toDateString()
     );
@@ -1278,9 +1297,7 @@ class StoreService {
     };
 
     allTokens.unshift(newToken);
-    const cleanTokens = deduplicateById(allTokens);
-    localStorage.setItem('ahc_tokens', JSON.stringify(cleanTokens));
-    this.syncToFirestore('tokens', cleanTokens);
+    this.setCollection('tokens', 'ahc_tokens', allTokens);
     saveTokenToSupabase(newToken).catch((err) => console.warn('[Supabase] Token sync notice:', err));
     this.notify();
 
@@ -1305,8 +1322,7 @@ class StoreService {
 
   public updateTokenStatus(tokenId: string, status: Token['queueStatus']) {
     const all = this.getTokens().map((t) => (t.id === tokenId ? { ...t, queueStatus: status } : t));
-    localStorage.setItem('ahc_tokens', JSON.stringify(all));
-    this.syncToFirestore('tokens', all);
+    this.setCollection('tokens', 'ahc_tokens', all);
     const updated = all.find((t) => t.id === tokenId);
     if (updated) {
       saveTokenToSupabase(updated).catch((err) => console.warn('[Supabase] Token status sync notice:', err));
@@ -1315,16 +1331,8 @@ class StoreService {
   }
 
   public callNextDoctorToken(doctorId: string): Token | null {
-    const all = this.getTokens();
+    const all = [...this.getTokens()];
     let nextCalled: Token | null = null;
-    let currentlyServing: Token | null = null;
-
-    // Find if someone is currently in consultation for this doctor
-    all.forEach((t) => {
-      if (t.doctorId === doctorId && t.queueStatus === 'in_consultation') {
-        currentlyServing = t;
-      }
-    });
 
     // Complete the currently serving token
     const step1 = all.map((t) => {
@@ -1344,8 +1352,7 @@ class StoreService {
       nextCalled = step1[nextIndex];
     }
 
-    localStorage.setItem('ahc_tokens', JSON.stringify(step1));
-    this.syncToFirestore('tokens', step1);
+    this.setCollection('tokens', 'ahc_tokens', step1);
     this.notify();
 
     if (nextCalled) {
@@ -1372,32 +1379,25 @@ class StoreService {
       }
       return t;
     });
-    localStorage.setItem('ahc_tokens', JSON.stringify(all));
-    this.syncToFirestore('tokens', all);
+    this.setCollection('tokens', 'ahc_tokens', all);
     this.notify();
     this.addToast('Token Reassigned', `Token transferred to ${newDoctorName} (${newRoomNo})`, 'info', 'Reception');
   }
 
   public deleteToken(tokenId: string) {
     const all = this.getTokens().filter((t) => t.id !== tokenId);
-    localStorage.setItem('ahc_tokens', JSON.stringify(all));
-    this.syncToFirestore('tokens', all);
+    this.setCollection('tokens', 'ahc_tokens', all);
     this.notify();
     this.addToast('Token Cancelled', `Deleted token ${tokenId}`, 'warning', 'Admin');
   }
 
   // --- Prescriptions ---
   public getPrescriptions(): Prescription[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_prescriptions') || '[]');
-      return deduplicateById(list);
-    } catch {
-      return INITIAL_PRESCRIPTIONS;
-    }
+    return this.getCollection<Prescription[]>('prescriptions', 'ahc_prescriptions', INITIAL_PRESCRIPTIONS);
   }
 
   public savePrescription(prescriptionData: Omit<Prescription, 'id' | 'status'>): Prescription {
-    const all = this.getPrescriptions();
+    const all = [...this.getPrescriptions()];
     const existingIds = new Set(all.map((r) => r.id));
     let num = all.length + 1;
     let id = `RX-2026-${String(num).padStart(3, '0')}`;
@@ -1411,9 +1411,7 @@ class StoreService {
       status: 'approved',
     };
     all.unshift(newRx);
-    const cleanPrescriptions = deduplicateById(all);
-    localStorage.setItem('ahc_prescriptions', JSON.stringify(cleanPrescriptions));
-    this.syncToFirestore('prescriptions', cleanPrescriptions);
+    this.setCollection('prescriptions', 'ahc_prescriptions', all);
     savePrescriptionToSupabase(newRx).catch((err) => console.warn('[Supabase] Prescription sync notice:', err));
 
     // Update token status to completed
@@ -1449,16 +1447,11 @@ class StoreService {
 
   // --- Lab Orders ---
   public getLabOrders(): LabTestOrder[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_lab_orders') || '[]');
-      return deduplicateById(list);
-    } catch {
-      return INITIAL_LAB_ORDERS;
-    }
+    return this.getCollection<LabTestOrder[]>('lab_orders', 'ahc_lab_orders', INITIAL_LAB_ORDERS);
   }
 
   public createLabOrder(orderData: Omit<LabTestOrder, 'id' | 'orderedAt' | 'status'>): LabTestOrder {
-    const all = this.getLabOrders();
+    const all = [...this.getLabOrders()];
     const existingIds = new Set(all.map((o) => o.id));
     let id = `LAB-${Date.now().toString().slice(-4)}${Math.floor(100 + Math.random() * 900)}`;
     while (existingIds.has(id)) {
@@ -1471,9 +1464,7 @@ class StoreService {
       status: 'pending',
     };
     all.unshift(newOrder);
-    const cleanLabOrders = deduplicateById(all);
-    localStorage.setItem('ahc_lab_orders', JSON.stringify(cleanLabOrders));
-    this.syncToFirestore('lab_orders', cleanLabOrders);
+    this.setCollection('lab_orders', 'ahc_lab_orders', all);
     saveLabOrderToSupabase(newOrder).catch((err) => console.warn('[Supabase] Lab order sync notice:', err));
     this.notify();
     return newOrder;
@@ -1498,8 +1489,7 @@ class StoreService {
       }
       return order;
     });
-    localStorage.setItem('ahc_lab_orders', JSON.stringify(all));
-    this.syncToFirestore('lab_orders', all);
+    this.setCollection('lab_orders', 'ahc_lab_orders', all);
     const updatedOrder = all.find((o) => o.id === labOrderId);
     if (updatedOrder) {
       saveLabOrderToSupabase(updatedOrder).catch((err) => console.warn('[Supabase] Lab result sync notice:', err));
@@ -1525,8 +1515,7 @@ class StoreService {
       }
       return rx;
     });
-    localStorage.setItem('ahc_prescriptions', JSON.stringify(all));
-    this.syncToFirestore('prescriptions', all);
+    this.setCollection('prescriptions', 'ahc_prescriptions', all);
     this.notify();
 
     this.addToast('Pharmacy Dispensed', `Medicines dispensed for Rx ${prescriptionId}`, 'info', 'Pharmacy');
@@ -1534,15 +1523,7 @@ class StoreService {
 
   // --- Staff Attendance ---
   public getAttendance(): StaffAttendance[] {
-    try {
-      const list = JSON.parse(localStorage.getItem('ahc_attendance') || '[]');
-      if (Array.isArray(list) && list.length > 0) {
-        return deduplicateById(list);
-      }
-      return INITIAL_ATTENDANCE;
-    } catch {
-      return INITIAL_ATTENDANCE;
-    }
+    return this.getCollection<StaffAttendance[]>('attendance', 'ahc_attendance', INITIAL_ATTENDANCE);
   }
 
   public saveAttendanceRecord(data: {
@@ -1558,7 +1539,7 @@ class StoreService {
     remarks?: string;
     markedBy?: string;
   }): StaffAttendance {
-    const all = this.getAttendance();
+    const all = [...this.getAttendance()];
     const existingIndex = all.findIndex(
       (a) => (data.id && a.id === data.id) || (a.staffId === data.staffId && a.date === data.date)
     );
@@ -1580,9 +1561,7 @@ class StoreService {
       all.unshift(savedRecord);
     }
 
-    const clean = deduplicateById(all);
-    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
-    this.syncToFirestore('attendance', clean);
+    this.setCollection('attendance', 'ahc_attendance', all);
     saveAttendanceToSupabase(savedRecord).catch((err) => console.warn('[Supabase] Attendance record sync notice:', err));
     this.notify();
 
@@ -1607,8 +1586,7 @@ class StoreService {
 
   public deleteAttendanceRecord(id: string) {
     const all = this.getAttendance().filter((a) => a.id !== id);
-    localStorage.setItem('ahc_attendance', JSON.stringify(all));
-    this.syncToFirestore('attendance', all);
+    this.setCollection('attendance', 'ahc_attendance', all);
     this.notify();
     this.addToast('Attendance Deleted', 'Attendance record removed successfully', 'warning', 'HR Admin');
   }
@@ -1625,7 +1603,7 @@ class StoreService {
     remarks?: string;
     markedBy?: string;
   }>) {
-    const all = this.getAttendance();
+    const all = [...this.getAttendance()];
     records.forEach((rec) => {
       const idx = all.findIndex((a) => a.staffId === rec.staffId && a.date === rec.date);
       if (idx !== -1) {
@@ -1639,15 +1617,13 @@ class StoreService {
       }
     });
 
-    const clean = deduplicateById(all);
-    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
-    this.syncToFirestore('attendance', clean);
+    this.setCollection('attendance', 'ahc_attendance', all);
     this.notify();
     this.addToast('Bulk Attendance Saved', `Updated attendance for ${records.length} staff members`, 'success', 'HR Admin');
   }
 
   public clockInStaff(staffId: string, staffName: string, role: StaffUser['role']) {
-    const all = this.getAttendance();
+    const all = [...this.getAttendance()];
     const today = new Date().toISOString().split('T')[0];
     const existing = all.find((a) => a.staffId === staffId && a.date === today);
 
@@ -1671,9 +1647,7 @@ class StoreService {
       };
       all.unshift(targetRecord);
     }
-    const clean = deduplicateById(all);
-    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
-    this.syncToFirestore('attendance', clean);
+    this.setCollection('attendance', 'ahc_attendance', all);
     saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-in sync notice:', err));
     this.notify();
     this.addToast('Attendance Clock-In', `${staffName} clocked in at ${nowTime}`, 'info', 'HR');
@@ -1697,9 +1671,7 @@ class StoreService {
       return a;
     });
 
-    const clean = deduplicateById(updated);
-    localStorage.setItem('ahc_attendance', JSON.stringify(clean));
-    this.syncToFirestore('attendance', clean);
+    this.setCollection('attendance', 'ahc_attendance', updated);
     if (targetRecord) {
       saveAttendanceToSupabase(targetRecord).catch((err) => console.warn('[Supabase] Attendance clock-out sync notice:', err));
     }
@@ -1709,11 +1681,11 @@ class StoreService {
 
   // --- Home Nursing Bookings ---
   public getHomeNursing(): HomeNursingBooking[] {
-    return JSON.parse(localStorage.getItem('ahc_home_nursing') || '[]');
+    return this.getCollection<HomeNursingBooking[]>('home_nursing', 'ahc_home_nursing', INITIAL_HOME_NURSING);
   }
 
   public createHomeNursing(data: Omit<HomeNursingBooking, 'id' | 'createdAt' | 'status'>): HomeNursingBooking {
-    const all = this.getHomeNursing();
+    const all = [...this.getHomeNursing()];
     const newBooking: HomeNursingBooking = {
       ...data,
       id: `HNR-${Math.floor(300 + Math.random() * 700)}`,
@@ -1721,8 +1693,7 @@ class StoreService {
       status: 'pending',
     };
     all.unshift(newBooking);
-    localStorage.setItem('ahc_home_nursing', JSON.stringify(all));
-    this.syncToFirestore('home_nursing', all);
+    this.setCollection('home_nursing', 'ahc_home_nursing', all);
     saveHomeNursingToSupabase(newBooking).catch((err) => console.warn('[Supabase] Home nursing sync notice:', err));
     this.notify();
     this.addToast('Home Nursing Requested', `Nursing booking created for ${newBooking.patientName}`, 'info');
@@ -1743,8 +1714,7 @@ class StoreService {
     const all = this.getHomeNursing().map((h) =>
       h.id === id ? { ...h, status, assignedNurse: nurse || h.assignedNurse } : h
     );
-    localStorage.setItem('ahc_home_nursing', JSON.stringify(all));
-    this.syncToFirestore('home_nursing', all);
+    this.setCollection('home_nursing', 'ahc_home_nursing', all);
     const updated = all.find((h) => h.id === id);
     if (updated) {
       saveHomeNursingToSupabase(updated).catch((err) => console.warn('[Supabase] Home nursing update sync notice:', err));
@@ -1754,7 +1724,7 @@ class StoreService {
 
   // --- Toasts & Notifications ---
   public getToasts(): ToastNotification[] {
-    return JSON.parse(localStorage.getItem('ahc_toasts') || '[]');
+    return this.getCollection<ToastNotification[]>('toasts', 'ahc_toasts', []);
   }
 
   public addToast(
@@ -1763,7 +1733,7 @@ class StoreService {
     type: 'info' | 'success' | 'warning' = 'info',
     department?: string
   ) {
-    const toasts = this.getToasts();
+    const toasts = [...this.getToasts()];
     const newToast: ToastNotification = {
       id: `TST-${Date.now()}-${Math.random()}`,
       title,
@@ -1775,40 +1745,25 @@ class StoreService {
     toasts.unshift(newToast);
     // Keep last 15 toasts
     const truncatedToasts = toasts.slice(0, 15);
-    localStorage.setItem('ahc_toasts', JSON.stringify(truncatedToasts));
-    this.syncToFirestore('toasts', truncatedToasts);
+    this.setCollection('toasts', 'ahc_toasts', truncatedToasts);
     this.notify();
   }
 
   public removeToast(id: string) {
     const toasts = this.getToasts().filter((t) => t.id !== id);
-    localStorage.setItem('ahc_toasts', JSON.stringify(toasts));
-    this.syncToFirestore('toasts', toasts);
+    this.setCollection('toasts', 'ahc_toasts', toasts);
     this.notify();
   }
 
   // --- Patient Bills & Invoicing ---
   public getBills(): PatientBill[] {
-    const raw = localStorage.getItem('ahc_bills');
-    if (!raw) {
-      localStorage.setItem('ahc_bills', JSON.stringify(INITIAL_BILLS));
-      return INITIAL_BILLS;
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return deduplicateById(parsed);
-      }
-      return INITIAL_BILLS;
-    } catch {
-      return INITIAL_BILLS;
-    }
+    return this.getCollection<PatientBill[]>('bills', 'ahc_bills', INITIAL_BILLS);
   }
 
   public createBill(
     billData: Omit<PatientBill, 'id' | 'billNumber' | 'createdAt'>
   ): PatientBill {
-    const all = this.getBills();
+    const all = [...this.getBills()];
     const existingIds = new Set(all.map((b) => b.id));
     let nextNum = 1001 + all.length;
     let id = `BILL-${nextNum}`;
@@ -1832,9 +1787,7 @@ class StoreService {
     };
 
     all.unshift(newBill);
-    const cleanBills = deduplicateById(all);
-    localStorage.setItem('ahc_bills', JSON.stringify(cleanBills));
-    this.syncToFirestore('bills', cleanBills);
+    this.setCollection('bills', 'ahc_bills', all);
     saveBillToSupabase(newBill).catch((err) => console.warn('[Supabase] Bill sync notice:', err));
     this.notify();
 
@@ -1859,9 +1812,7 @@ class StoreService {
 
   public updateBill(updatedBill: PatientBill): PatientBill {
     const all = this.getBills().map((b) => (b.id === updatedBill.id ? updatedBill : b));
-    const cleanBills = deduplicateById(all);
-    localStorage.setItem('ahc_bills', JSON.stringify(cleanBills));
-    this.syncToFirestore('bills', cleanBills);
+    this.setCollection('bills', 'ahc_bills', all);
     saveBillToSupabase(updatedBill).catch((err) => console.warn('[Supabase] Bill update sync notice:', err));
     this.notify();
     this.addToast(
@@ -1875,34 +1826,20 @@ class StoreService {
 
   public deleteBill(id: string) {
     const all = this.getBills().filter((b) => b.id !== id);
-    localStorage.setItem('ahc_bills', JSON.stringify(all));
-    this.syncToFirestore('bills', all);
+    this.setCollection('bills', 'ahc_bills', all);
     this.notify();
     this.addToast('Invoice Deleted', `Removed bill record ${id}`, 'warning', 'Billing');
   }
 
   // --- Hospital Expenses (Admin Only) ---
   public getExpenses(): HospitalExpense[] {
-    const raw = localStorage.getItem('ahc_expenses');
-    if (!raw) {
-      localStorage.setItem('ahc_expenses', JSON.stringify(INITIAL_EXPENSES));
-      return INITIAL_EXPENSES;
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return deduplicateById(parsed);
-      }
-      return INITIAL_EXPENSES;
-    } catch {
-      return INITIAL_EXPENSES;
-    }
+    return this.getCollection<HospitalExpense[]>('expenses', 'ahc_expenses', INITIAL_EXPENSES);
   }
 
   public addExpense(
     expenseData: Omit<HospitalExpense, 'id' | 'createdAt'>
   ): HospitalExpense {
-    const all = this.getExpenses();
+    const all = [...this.getExpenses()];
     const existingIds = new Set(all.map((e) => e.id));
     let nextNum = 1001 + all.length;
     let id = `EXP-${nextNum}`;
@@ -1919,9 +1856,7 @@ class StoreService {
     };
 
     all.unshift(newExpense);
-    const cleanExpenses = deduplicateById(all);
-    localStorage.setItem('ahc_expenses', JSON.stringify(cleanExpenses));
-    this.syncToFirestore('expenses', cleanExpenses);
+    this.setCollection('expenses', 'ahc_expenses', all);
     this.notify();
 
     this.addToast(
@@ -1945,23 +1880,23 @@ class StoreService {
 
   public updateExpense(updated: HospitalExpense): void {
     const all = this.getExpenses().map((e) => (e.id === updated.id ? updated : e));
-    const clean = deduplicateById(all);
-    localStorage.setItem('ahc_expenses', JSON.stringify(clean));
-    this.syncToFirestore('expenses', clean);
+    this.setCollection('expenses', 'ahc_expenses', all);
     this.notify();
     this.addToast('Expense Updated', `Updated expense ${updated.id}`, 'info', 'Finance');
   }
 
   public deleteExpense(id: string): void {
     const all = this.getExpenses().filter((e) => e.id !== id);
-    localStorage.setItem('ahc_expenses', JSON.stringify(all));
-    this.syncToFirestore('expenses', all);
+    this.setCollection('expenses', 'ahc_expenses', all);
     this.notify();
     this.addToast('Expense Removed', `Deleted expense voucher ${id}`, 'warning', 'Finance');
   }
 
   // --- Real-Time Financials & Dynamic Earnings Engine ---
   public getRealtimeFinancials() {
+    if (this.cachedFinancials) {
+      return this.cachedFinancials;
+    }
     const now = new Date();
     const todayStr = now.toISOString().split('T')[0];
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -2249,7 +2184,7 @@ class StoreService {
       categoryExpenses[e.category] = (categoryExpenses[e.category] || 0) + (e.amount || 0);
     });
 
-    return {
+    const result = {
       todayEarnings,
       monthlyEarnings,
       totalEarnings,
@@ -2271,45 +2206,37 @@ class StoreService {
       monthlyBreakdown,
       categoryExpenses,
     };
+
+    this.cachedFinancials = result;
+    return result;
   }
 
   // Clear previous mock earnings to ensure clean real-time tracking
   public clearPreviousMockEarnings(): void {
     const cleanBills = this.getBills().filter((b) => b.id !== 'BILL-1000' && !b.billNumber?.includes('07120'));
-    localStorage.setItem('ahc_bills', JSON.stringify(cleanBills));
-    this.syncToFirestore('bills', cleanBills);
+    this.setCollection('bills', 'ahc_bills', cleanBills);
     this.notify();
     this.addToast('Real-Time Earnings Reset', 'Purged previous mock bill records. System is now on 100% real-time tracking.', 'success', 'Finance');
   }
 
   // --- Settings ---
   public getSettings(): HospitalSettings {
-    return JSON.parse(localStorage.getItem('ahc_settings') || JSON.stringify(INITIAL_HOSPITAL_SETTINGS));
+    return this.getCollection<HospitalSettings>('settings', 'ahc_settings', INITIAL_HOSPITAL_SETTINGS);
   }
 
   public updateSettings(settings: HospitalSettings) {
-    localStorage.setItem('ahc_settings', JSON.stringify(settings));
-    this.syncToFirestore('settings', settings);
+    this.setCollection('settings', 'ahc_settings', settings);
     saveSettingsToSupabase(settings).catch((err) => console.warn('[Supabase] Settings sync notice:', err));
     this.notify();
   }
 
   // --- Medicine Inventory ---
   public getMedicines(): MedicineStock[] {
-    const raw = localStorage.getItem('ahc_medicines');
-    if (!raw) {
-      localStorage.setItem('ahc_medicines', JSON.stringify(INITIAL_MEDICINES));
-      return INITIAL_MEDICINES;
-    }
-    try {
-      return deduplicateById(JSON.parse(raw));
-    } catch {
-      return INITIAL_MEDICINES;
-    }
+    return this.getCollection<MedicineStock[]>('medicines', 'ahc_medicines', INITIAL_MEDICINES);
   }
 
   public addMedicine(med: Omit<MedicineStock, 'id'>): MedicineStock {
-    const medicines = this.getMedicines();
+    const medicines = [...this.getMedicines()];
     const existingIds = new Set(medicines.map((m) => m.id));
     let id = `MED-${Date.now().toString().slice(-4)}${Math.floor(100 + Math.random() * 900)}`;
     while (existingIds.has(id)) {
@@ -2321,9 +2248,7 @@ class StoreService {
       sNo: medicines.length + 1,
     };
     medicines.push(newMed);
-    const cleanMedicines = deduplicateById(medicines);
-    localStorage.setItem('ahc_medicines', JSON.stringify(cleanMedicines));
-    this.syncToFirestore('medicines', cleanMedicines);
+    this.setCollection('medicines', 'ahc_medicines', medicines);
     saveMedicineToSupabase(newMed).catch((err) => console.warn('[Supabase] Medicine add sync notice:', err));
     this.notify();
     this.addToast('Medicine Stock Added', `${newMed.name} (${newMed.quantity} units) added to inventory`, 'success', 'Pharmacy');
@@ -2332,9 +2257,7 @@ class StoreService {
 
   public updateMedicine(med: MedicineStock) {
     const medicines = this.getMedicines().map((m) => (m.id === med.id ? med : m));
-    const cleanMedicines = deduplicateById(medicines);
-    localStorage.setItem('ahc_medicines', JSON.stringify(cleanMedicines));
-    this.syncToFirestore('medicines', cleanMedicines);
+    this.setCollection('medicines', 'ahc_medicines', medicines);
     saveMedicineToSupabase(med).catch((err) => console.warn('[Supabase] Medicine update sync notice:', err));
     this.notify();
     this.addToast('Medicine Updated', `Stock record for ${med.name} updated`, 'info', 'Pharmacy');
@@ -2342,8 +2265,7 @@ class StoreService {
 
   public deleteMedicine(id: string) {
     const medicines = this.getMedicines().filter((m) => m.id !== id);
-    localStorage.setItem('ahc_medicines', JSON.stringify(medicines));
-    this.syncToFirestore('medicines', medicines);
+    this.setCollection('medicines', 'ahc_medicines', medicines);
     this.notify();
     this.addToast('Medicine Removed', `Item deleted from pharmacy inventory`, 'warning', 'Pharmacy');
   }
@@ -2358,9 +2280,7 @@ class StoreService {
       }
       return m;
     });
-    const cleanMedicines = deduplicateById(medicines);
-    localStorage.setItem('ahc_medicines', JSON.stringify(cleanMedicines));
-    this.syncToFirestore('medicines', cleanMedicines);
+    this.setCollection('medicines', 'ahc_medicines', medicines);
     if (updatedMed) {
       saveMedicineToSupabase(updatedMed).catch((err) => console.warn('[Supabase] Medicine stock sync notice:', err));
     }
@@ -2369,20 +2289,11 @@ class StoreService {
 
   // --- Saved PDF Documents Archive Session ---
   public getSavedDocuments(): SavedDocument[] {
-    const raw = localStorage.getItem('ahc_saved_documents');
-    if (!raw) {
-      localStorage.setItem('ahc_saved_documents', JSON.stringify(INITIAL_SAVED_DOCUMENTS));
-      return INITIAL_SAVED_DOCUMENTS;
-    }
-    try {
-      return deduplicateById(JSON.parse(raw));
-    } catch {
-      return INITIAL_SAVED_DOCUMENTS;
-    }
+    return this.getCollection<SavedDocument[]>('saved_documents', 'ahc_saved_documents', INITIAL_SAVED_DOCUMENTS);
   }
 
   public addSavedDocument(doc: Omit<SavedDocument, 'id' | 'date'>): SavedDocument {
-    const docs = this.getSavedDocuments();
+    const docs = [...this.getSavedDocuments()];
     const existingIds = new Set(docs.map((d) => d.id));
     let id = `DOC-${Date.now().toString().slice(-4)}${Math.floor(100 + Math.random() * 900)}`;
     while (existingIds.has(id)) {
@@ -2394,9 +2305,7 @@ class StoreService {
       date: new Date().toLocaleString(),
     };
     docs.unshift(newDoc);
-    const cleanDocs = deduplicateById(docs);
-    localStorage.setItem('ahc_saved_documents', JSON.stringify(cleanDocs));
-    this.syncToFirestore('saved_documents', cleanDocs);
+    this.setCollection('saved_documents', 'ahc_saved_documents', docs);
     saveSavedDocumentToSupabase(newDoc).catch((err) => console.warn('[Supabase] Saved doc sync notice:', err));
     this.notify();
     this.addToast('PDF Saved to Vault', `"${newDoc.title}" archived in Saved Documents Session`, 'success', 'Document Archive');
@@ -2405,8 +2314,7 @@ class StoreService {
 
   public deleteSavedDocument(id: string) {
     const docs = this.getSavedDocuments().filter((d) => d.id !== id);
-    localStorage.setItem('ahc_saved_documents', JSON.stringify(docs));
-    this.syncToFirestore('saved_documents', docs);
+    this.setCollection('saved_documents', 'ahc_saved_documents', docs);
     this.notify();
     this.addToast('Document Deleted', 'Record permanently removed from Saved Vault', 'warning', 'Document Archive');
   }
@@ -2433,40 +2341,31 @@ class StoreService {
     try {
       const data = JSON.parse(jsonString);
       if (data.patients) {
-        localStorage.setItem('ahc_patients', JSON.stringify(data.patients));
-        this.syncToFirestore('patients', data.patients);
+        this.setCollection('patients', 'ahc_patients', data.patients);
       }
       if (data.tokens) {
-        localStorage.setItem('ahc_tokens', JSON.stringify(data.tokens));
-        this.syncToFirestore('tokens', data.tokens);
+        this.setCollection('tokens', 'ahc_tokens', data.tokens);
       }
       if (data.prescriptions) {
-        localStorage.setItem('ahc_prescriptions', JSON.stringify(data.prescriptions));
-        this.syncToFirestore('prescriptions', data.prescriptions);
+        this.setCollection('prescriptions', 'ahc_prescriptions', data.prescriptions);
       }
       if (data.labOrders) {
-        localStorage.setItem('ahc_lab_orders', JSON.stringify(data.labOrders));
-        this.syncToFirestore('lab_orders', data.labOrders);
+        this.setCollection('lab_orders', 'ahc_lab_orders', data.labOrders);
       }
       if (data.medicines) {
-        localStorage.setItem('ahc_medicines', JSON.stringify(data.medicines));
-        this.syncToFirestore('medicines', data.medicines);
+        this.setCollection('medicines', 'ahc_medicines', data.medicines);
       }
       if (data.staff) {
-        localStorage.setItem('ahc_staff', JSON.stringify(data.staff));
-        this.syncToFirestore('staff', data.staff);
+        this.setCollection('staff', 'ahc_staff', data.staff);
       }
       if (data.attendanceRecords) {
-        localStorage.setItem('ahc_attendance', JSON.stringify(data.attendanceRecords));
-        this.syncToFirestore('attendance', data.attendanceRecords);
+        this.setCollection('attendance', 'ahc_attendance', data.attendanceRecords);
       }
       if (data.settings) {
-        localStorage.setItem('ahc_settings', JSON.stringify(data.settings));
-        this.syncToFirestore('settings', data.settings);
+        this.setCollection('settings', 'ahc_settings', data.settings);
       }
       if (data.savedDocuments) {
-        localStorage.setItem('ahc_saved_documents', JSON.stringify(data.savedDocuments));
-        this.syncToFirestore('saved_documents', data.savedDocuments);
+        this.setCollection('saved_documents', 'ahc_saved_documents', data.savedDocuments);
       }
       this.notify();
       this.addToast('Backup Restored', 'Hospital database imported successfully', 'success', 'System Backup');
@@ -2479,13 +2378,18 @@ class StoreService {
   }
 
   public resetToDefaultData() {
-    localStorage.removeItem('ahc_patients');
-    localStorage.removeItem('ahc_tokens');
-    localStorage.removeItem('ahc_prescriptions');
-    localStorage.removeItem('ahc_lab_orders');
-    localStorage.removeItem('ahc_medicines');
-    localStorage.removeItem('ahc_saved_documents');
-    localStorage.removeItem('ahc_attendance');
+    this.cache = {};
+    this.cachedFinancials = null;
+    this.cachedPatientBookings = null;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('ahc_patients');
+      localStorage.removeItem('ahc_tokens');
+      localStorage.removeItem('ahc_prescriptions');
+      localStorage.removeItem('ahc_lab_orders');
+      localStorage.removeItem('ahc_medicines');
+      localStorage.removeItem('ahc_saved_documents');
+      localStorage.removeItem('ahc_attendance');
+    }
     this.initLocalStorage();
     this.syncToFirestore('staff', INITIAL_STAFF);
     this.syncToFirestore('patients', INITIAL_PATIENTS);
@@ -2518,7 +2422,7 @@ class StoreService {
 
   // --- Master Admin Single-Slot Management ---
   public isMasterAdminSlotClaimed(): boolean {
-    const isClaimedFlag = localStorage.getItem('ahc_master_admin_claimed') === 'true';
+    const isClaimedFlag = typeof localStorage !== 'undefined' ? localStorage.getItem('ahc_master_admin_claimed') === 'true' : false;
     if (isClaimedFlag) return true;
     const staff = this.getStaff();
     return staff.some((s) => s.isMasterAdmin === true);
@@ -2545,7 +2449,7 @@ class StoreService {
     }
 
     const cleanUsername = data.username.trim().toLowerCase();
-    const all = this.getStaff();
+    const all = [...this.getStaff()];
 
     if (all.some((s) => s.username.toLowerCase() === cleanUsername)) {
       return {
@@ -2569,11 +2473,12 @@ class StoreService {
     };
 
     all.unshift(masterAdmin);
-    localStorage.setItem('ahc_staff', JSON.stringify(all));
-    localStorage.setItem('ahc_master_admin_claimed', 'true');
-    localStorage.setItem('ahc_master_admin_username', cleanUsername);
+    this.setCollection('staff', 'ahc_staff', all);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('ahc_master_admin_claimed', 'true');
+      localStorage.setItem('ahc_master_admin_username', cleanUsername);
+    }
 
-    this.syncToFirestore('staff', all);
     saveStaffToSupabase(masterAdmin).catch((err) => console.warn('[Supabase] Master admin sync notice:', err));
 
     this.logActivity({
@@ -2602,23 +2507,18 @@ class StoreService {
 
   // --- Activities & Audit Log ---
   public getActivities(): ActivityLog[] {
-    const raw = localStorage.getItem('ahc_activities');
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return deduplicateById(parsed);
-        }
-      } catch {}
+    const list = this.getCollection<ActivityLog[]>('activities', 'ahc_activities', []);
+    if (list && list.length > 0) {
+      return list;
     }
     const initial = this.generateHistoricalActivities();
     const cleanInitial = deduplicateById(initial);
-    localStorage.setItem('ahc_activities', JSON.stringify(cleanInitial));
+    this.setCollection('activities', 'ahc_activities', cleanInitial);
     return cleanInitial;
   }
 
   public logActivity(activity: Omit<ActivityLog, 'id' | 'timestamp'> & { timestamp?: string }): ActivityLog {
-    const all = this.getActivities();
+    const all = [...this.getActivities()];
     const newActivity: ActivityLog = {
       ...activity,
       id: `ACT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
@@ -2628,8 +2528,7 @@ class StoreService {
     all.unshift(newActivity);
     const cleanAll = deduplicateById(all);
     const trimmed = cleanAll.slice(0, 300);
-    localStorage.setItem('ahc_activities', JSON.stringify(trimmed));
-    this.syncToFirestore('activities', trimmed);
+    this.setCollection('activities', 'ahc_activities', trimmed);
     this.notify();
     return newActivity;
   }
@@ -2743,6 +2642,9 @@ class StoreService {
 
   // --- Unified Patient Bookings Tracker ---
   public getAllPatientBookings() {
+    if (this.cachedPatientBookings) {
+      return this.cachedPatientBookings;
+    }
     const tokens = this.getTokens();
     const homeNursing = this.getHomeNursing();
 
@@ -2783,9 +2685,11 @@ class StoreService {
     }));
 
     const allBookings = deduplicateById([...opdBookings, ...nursingBookings]);
-    return allBookings.sort(
+    const sorted = allBookings.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
+    this.cachedPatientBookings = sorted;
+    return sorted;
   }
 }
 

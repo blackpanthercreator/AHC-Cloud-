@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AHCLogo } from '../common/AHCLogo';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { store } from '../../services/store';
@@ -34,6 +34,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
   const [errorMsg, setErrorMsg] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState('');
+
+  useEffect(() => {
+    if (initialRole && initialRole !== 'portal') {
+      if (initialRole === 'admin') {
+        setIsAdminModalOpen(true);
+      } else {
+        setPortalType(initialRole);
+      }
+    }
+  }, [initialRole]);
 
   const handleAskGemini = (promptText: string) => {
     window.dispatchEvent(

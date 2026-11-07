@@ -28,7 +28,7 @@ import {
 interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentUser: { type: 'staff' | 'patient'; data: StaffUser | Patient };
+  currentUser: { type: 'staff' | 'patient'; data: StaffUser | Patient } | null;
   activePortalRole: string | null;
   onRoleSwitch?: (role: any) => void;
 }
@@ -44,8 +44,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const isStaff = currentUser.type === 'staff';
-  const staffData = isStaff ? (currentUser.data as StaffUser) : null;
+  const isStaff = currentUser?.type === 'staff';
+  const staffData = isStaff && currentUser?.data ? (currentUser.data as StaffUser) : null;
 
   useEffect(() => {
     if (isOpen) {

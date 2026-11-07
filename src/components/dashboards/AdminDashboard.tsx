@@ -120,15 +120,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
     phone: '',
   });
   const [isEditing, setIsEditing] = useState(false);
+  const [financials, setFinancials] = useState(() => store.getRealtimeFinancials());
+  const [expensesCount, setExpensesCount] = useState(() => store.getExpenses().length);
+  const [activitiesCount, setActivitiesCount] = useState(() => store.getActivities().length);
+  const [bookingsCount, setBookingsCount] = useState(() => store.getAllPatientBookings().length);
+  const [waitingTokensCount, setWaitingTokensCount] = useState(() => store.getTokens().filter((t) => t.queueStatus === 'waiting').length);
+  const [tokensCount, setTokensCount] = useState(() => store.getTokens().length);
 
   useEffect(() => {
     const syncData = () => {
       setStaffList(store.getStaff());
       setSettings(store.getSettings());
+      setFinancials(store.getRealtimeFinancials());
+      setExpensesCount(store.getExpenses().length);
+      setActivitiesCount(store.getActivities().length);
+      setBookingsCount(store.getAllPatientBookings().length);
+      setWaitingTokensCount(store.getTokens().filter((t) => t.queueStatus === 'waiting').length);
+      setTokensCount(store.getTokens().length);
     };
     syncData();
     const unsubscribe = store.subscribe(syncData);
-    return () => unsubscribe();
+
+    const handleOpenQueueShortcut = () => {
+      setActiveTab('queue');
+    };
+    window.addEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
+    };
   }, []);
 
   const handleSaveStaff = (e: React.FormEvent) => {
@@ -190,8 +211,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
     alert('Hospital Configuration Settings Saved Successfully!');
   };
 
-  const tokens = store.getTokens();
-  const financials = store.getRealtimeFinancials();
   const totalRevenue = financials.totalEarnings;
 
   return (
@@ -283,7 +302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
               activeTab === 'expense_reports' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-800'
             }`}>
-              {store.getExpenses().length}
+              {expensesCount}
             </span>
           </button>
 
@@ -300,7 +319,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
               activeTab === 'activities' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-700'
             }`}>
-              {store.getActivities().length}
+              {activitiesCount}
             </span>
           </button>
 
@@ -317,7 +336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
               activeTab === 'bookings' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-700'
             }`}>
-              {store.getAllPatientBookings().length}
+              {bookingsCount}
             </span>
           </button>
 
@@ -334,7 +353,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
               activeTab === 'queue' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-700'
             }`}>
-              {store.getTokens().filter((t) => t.queueStatus === 'waiting').length}
+              {waitingTokensCount}
             </span>
           </button>
 
@@ -659,7 +678,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             </div>
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
               <span className="text-[10px] font-bold uppercase text-slate-500 block">Patient Footfall</span>
-              <span className="text-2xl font-black font-mono text-slate-900">{tokens.length} Patients</span>
+              <span className="text-2xl font-black font-mono text-slate-900">{tokensCount} Patients</span>
               <span className="text-[10px] text-slate-500 block mt-1">Registered Staff: {staffList.length}</span>
             </div>
           </div>
