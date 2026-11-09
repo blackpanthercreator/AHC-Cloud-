@@ -10,6 +10,7 @@ import {
   Printer,
   Clock,
   ShieldCheck,
+  ShieldAlert,
   Stethoscope,
   FlaskConical,
   Pill,
@@ -286,6 +287,19 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
         setIsStartOpen(false);
       },
     },
+    {
+      id: 'firewall_shield',
+      name: 'Firewall & Security',
+      desc: 'WAF & Anti-Hacking Shield',
+      icon: ShieldAlert,
+      badge: 'Active',
+      color: 'from-slate-900 via-teal-900 to-emerald-800',
+      action: () => {
+        onSwitchRole('admin');
+        window.dispatchEvent(new CustomEvent('ahc_open_security_tab'));
+        setIsStartOpen(false);
+      },
+    },
   ];
 
   const filteredPinnedApps = searchQuery.trim()
@@ -500,18 +514,30 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 </button>
               </div>
 
-              {/* Power / Logout Button */}
+              {/* Lock Workspace & Power / Logout Buttons */}
               {currentUser && (
-                <button
-                  onClick={() => {
-                    setIsStartOpen(false);
-                    onLogout();
-                  }}
-                  className="p-2 rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                  title="Sign Out / Lock Workspace"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => {
+                      setIsStartOpen(false);
+                      window.dispatchEvent(new CustomEvent('ahc_lock_screen'));
+                    }}
+                    className="p-2 rounded-xl text-slate-600 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer"
+                    title="Lock Terminal Screen (Privacy Shield)"
+                  >
+                    <Lock className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsStartOpen(false);
+                      onLogout();
+                    }}
+                    className="p-2 rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                    title="Sign Out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
               )}
             </div>
           </div>

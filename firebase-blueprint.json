@@ -1,12 +1,26 @@
 {
   "entities": {
     "hospital_store": {
-      "title": "Hospital Store Collection",
-      "description": "Hospital records synchronized across all devices",
+      "title": "Hospital Store Document",
+      "description": "Hospital records synchronized across all devices with integrity validation",
+      "type": "object",
       "properties": {
-        "data": { "type": "array" },
-        "updatedAt": { "type": "string" }
-      }
+        "data": {
+          "type": "array",
+          "description": "Array of hospital records"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of update"
+        }
+      },
+      "required": ["data", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/hospital_store/{docKey}": {
+      "schema": "hospital_store",
+      "description": "Contains verified hospital datasets including tokens, patients, bills, prescriptions, staff, and medical records"
     }
   }
 }

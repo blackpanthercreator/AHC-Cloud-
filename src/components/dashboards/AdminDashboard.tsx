@@ -10,9 +10,11 @@ import { PatientBookingsComponent } from '../admin/PatientBookingsComponent';
 import { HospitalFinancialsComponent } from '../admin/HospitalFinancialsComponent';
 import { ExpenseReportHistoryComponent } from '../admin/ExpenseReportHistoryComponent';
 import { QueueTrackerComponent } from '../queue/QueueTrackerComponent';
+import { HospitalFirewallSecurityComponent } from '../admin/HospitalFirewallSecurityComponent';
 import { ExportReportsModal, ReportType } from '../common/ExportReportsModal';
 import {
   ShieldCheck,
+  ShieldAlert,
   Printer,
   FileText,
   UserPlus,
@@ -59,7 +61,7 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState<
-    'activities' | 'bookings' | 'queue' | 'financials' | 'expense_reports' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings'
+    'activities' | 'bookings' | 'queue' | 'financials' | 'expense_reports' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings' | 'firewall_security'
   >('activities');
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [settings, setSettings] = useState<HospitalSettings>(store.getSettings());
@@ -144,11 +146,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
     const handleOpenQueueShortcut = () => {
       setActiveTab('queue');
     };
+    const handleOpenSecurityShortcut = () => {
+      setActiveTab('firewall_security');
+    };
     window.addEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
+    window.addEventListener('ahc_open_security_tab', handleOpenSecurityShortcut);
 
     return () => {
       unsubscribe();
       window.removeEventListener('ahc_open_queue_tab', handleOpenQueueShortcut);
+      window.removeEventListener('ahc_open_security_tab', handleOpenSecurityShortcut);
     };
   }, []);
 
@@ -414,6 +421,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Settings</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('firewall_security')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'firewall_security'
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-teal-400" />
+            <span>Firewall & Security</span>
+            <span className="text-[9px] px-1.5 py-0.2 rounded-full font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              SHIELD ON
+            </span>
           </button>
 
           <span className="w-px h-5 bg-slate-300 dark:bg-slate-700 mx-1" />
@@ -928,6 +950,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
             </div>
           </div>
         </div>
+      )}
+
+      {/* Tab: Military-Grade Hospital Web Application Firewall & Security Control Center */}
+      {activeTab === 'firewall_security' && (
+        <HospitalFirewallSecurityComponent currentUser={currentUser} />
       )}
 
       {/* Staff Profile Photo Upload Modal */}

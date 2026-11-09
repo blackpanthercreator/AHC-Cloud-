@@ -62,6 +62,11 @@ export default function App() {
     patientId?: string;
   }>({ isOpen: false, type: 'attendance' });
 
+  // Terminal Inactivity Auto-Lock & Privacy Shield State
+  const [isScreenLocked, setIsScreenLocked] = useState(false);
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+
   // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Ctrl+J, Ctrl+M, Shift+?)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -222,9 +227,57 @@ export default function App() {
 
   const [selectedLoginRole, setSelectedLoginRole] = useState<Role | 'portal'>('receptionist');
 
+  // Inactivity auto-lock timer to protect sensitive hospital data
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let timer: NodeJS.Timeout;
+    const resetTimer = () => {
+      clearTimeout(timer);
+      const setting = localStorage.getItem('ahc_security_auto_lock') || '15';
+      if (setting === 'never') return;
+      const mins = parseInt(setting, 10) || 15;
+      timer = setTimeout(() => {
+        setIsScreenLocked(true);
+      }, mins * 60 * 1000);
+    };
+
+    const events = ['mousemove', 'keydown', 'mousedown', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer));
+    resetTimer();
+
+    const handleManualLock = () => setIsScreenLocked(true);
+    window.addEventListener('ahc_lock_screen', handleManualLock);
+
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+      window.removeEventListener('ahc_lock_screen', handleManualLock);
+    };
+  }, [currentUser]);
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    setUnlockError('');
+    if (!currentUser) return;
+
+    const expectedPass =
+      currentUser.type === 'staff'
+        ? (currentUser.data as StaffUser).password
+        : (currentUser.data as Patient).pin;
+
+    if (unlockPassword.trim() === expectedPass?.trim()) {
+      setIsScreenLocked(false);
+      setUnlockPassword('');
+    } else {
+      setUnlockError('Invalid password / PIN. Terminal remains secured.');
+    }
+  };
+
   const handleLogout = () => {
     setCurrentUser(null);
     setActivePortalRole(null);
+    setIsScreenLocked(false);
     localStorage.removeItem('ahc_active_session');
   };
 
@@ -656,6 +709,70 @@ export default function App() {
         onOpenExportReports={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
         onLogout={handleLogout}
       />
+
+      {/* Windows 11 Liquid Glass Inactivity Lock Screen */}
+      {isScreenLocked && currentUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-2xl animate-in fade-in duration-300">
+          <div className="win11-acrylic max-w-sm w-full p-8 rounded-3xl border border-white/20 shadow-2xl flex flex-col items-center text-center space-y-4">
+            <div className="w-20 h-20 rounded-full bg-teal-600 text-white flex items-center justify-center text-2xl font-bold shadow-lg overflow-hidden border-2 border-teal-400">
+              {(isStaff ? staffData?.photoUrl : patientData?.photoUrl) ? (
+                <img
+                  src={isStaff ? staffData?.photoUrl : patientData?.photoUrl}
+                  alt="User"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                (currentUser.data.name || 'U').substring(0, 2).toUpperCase()
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-lg font-black text-white">{currentUser.data.name}</h3>
+              <span className="text-[11px] font-semibold text-teal-400 uppercase tracking-wider block mt-0.5">
+                {isStaff ? activePortalRole?.toUpperCase() : 'PATIENT'} • WORKSPACE LOCKED
+              </span>
+              <p className="text-[10px] text-slate-400 mt-1">
+                Protected by AHC Cloud Hospital Zero-Trust Privacy Shield
+              </p>
+            </div>
+
+            <form onSubmit={handleUnlock} className="w-full space-y-3">
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  autoFocus
+                  placeholder={isStaff ? 'Enter Staff Password' : 'Enter Passcode PIN'}
+                  value={unlockPassword}
+                  onChange={(e) => setUnlockPassword(e.target.value)}
+                  className="w-full bg-slate-900/90 border border-slate-700 focus:border-teal-400 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder:text-slate-500 outline-none"
+                />
+              </div>
+
+              {unlockError && (
+                <p className="text-[11px] text-rose-400 font-semibold">{unlockError}</p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl font-bold text-xs bg-teal-600 hover:bg-teal-500 text-white shadow-md transition-all cursor-pointer"
+              >
+                Unlock Terminal
+              </button>
+            </form>
+
+            <button
+              onClick={() => {
+                setIsScreenLocked(false);
+                handleLogout();
+              }}
+              className="text-xs text-slate-400 hover:text-white underline cursor-pointer pt-1"
+            >
+              Sign out / Switch User
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

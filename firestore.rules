@@ -1,8 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAllowedDomainKey(key) {
+      return key in [
+        'tokens',
+        'patients',
+        'prescriptions',
+        'lab_orders',
+        'bills',
+        'expenses',
+        'staff',
+        'home_nursing',
+        'medicines',
+        'attendance',
+        'activities',
+        'saved_documents',
+        'settings'
+      ];
+    }
+
+    function isValidStorePayload(data) {
+      return (data.data is list || data.data is map) &&
+             data.updatedAt is string &&
+             data.updatedAt.size() <= 50;
+    }
+
+    // Default deny catch-all: Zero trust architecture
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    // Hardened Hospital Store Collections
+    match /hospital_store/{docKey} {
+      allow get, list: if isAllowedDomainKey(docKey);
+      allow create, update: if isAllowedDomainKey(docKey) &&
+                              isValidId(docKey) &&
+                              isValidStorePayload(incoming());
+      // Anti-tamper constraint: Prevent mass deletion of medical/financial history
+      allow delete: if false;
     }
   }
 }
