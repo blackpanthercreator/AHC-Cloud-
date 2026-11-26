@@ -1,0 +1,37 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="200" height="200" rx="36" fill="#FFFFFF" />
+  <g transform="translate(2, -4)">
+    <path
+      d="M 120,20 C 60,20 18,65 18,120 C 18,165 55,190 110,190 C 145,190 172,165 178,125 C 179,118 175,115 170,118 C 160,128 140,174 105,174 C 62,174 34,148 34,115 C 34,70 70,32 120,32 C 126,32 128,26 120,20 Z"
+      fill="#C81E2B"
+    />
+    <path
+      d="M 85,25 H 125 V 118 H 85 Z M 52,56 H 158 V 94 H 52 Z"
+      fill="#C81E2B"
+    />
+    <path
+      d="M 105,45 C 125,45 138,52 138,73 C 138,94 126,108 120,131 C 117,143 109,143 105,123 C 104,118 104,118 103,123 C 99,143 91,143 88,131 C 82,108 70,94 70,73 C 70,52 83,45 105,45 Z"
+      fill="#00A0E3"
+      stroke="#FFFFFF"
+      stroke-width="3.5"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M 105,50 C 118,50 128,55 128,70 C 128,84 120,96 116,112 C 114,120 110,120 107,108 C 106,103 106,103 105,108 C 102,120 98,120 96,112 C 92,96 84,84 84,70 C 84,55 94,50 105,50 Z"
+      fill="#FFFFFF"
+      opacity="0.3"
+    />
+    <text
+      x="105"
+      y="172"
+      text-anchor="middle"
+      fill="#C81E2B"
+      font-size="34"
+      font-weight="900"
+      font-family="Georgia, 'Times New Roman', serif"
+      letter-spacing="2"
+    >
+      AHC
+    </text>
+  </g>
+</svg>

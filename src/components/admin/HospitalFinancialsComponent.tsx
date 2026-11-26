@@ -66,7 +66,7 @@ const EXPENSE_PRESETS = [
 
 export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentProps> = ({ currentUser }) => {
   // Strict admin access verification
-  const isAdmin = currentUser.role === 'admin' || currentUser.isReceptionistAndAdmin;
+  const isAdmin = currentUser.role === 'admin' || currentUser.isMasterAdmin === true;
 
   const [financials, setFinancials] = useState(() => store.getRealtimeFinancials());
   const [expenses, setExpenses] = useState<HospitalExpense[]>(() => store.getExpenses());

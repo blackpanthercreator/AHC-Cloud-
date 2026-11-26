@@ -24,13 +24,18 @@ service cloud.firestore {
         'attendance',
         'activities',
         'saved_documents',
-        'settings'
+        'settings',
+        'toasts'
       ];
     }
 
     function isValidStorePayload(data) {
-      return (data.data is list || data.data is map) &&
+      return data.keys().hasAll(['data', 'updatedAt']) &&
+             data.keys().hasOnly(['data', 'updatedAt']) &&
+             ((data.data is list && data.data.size() <= 10000) ||
+              (data.data is map && data.data.keys().size() <= 100)) &&
              data.updatedAt is string &&
+             data.updatedAt.size() > 0 &&
              data.updatedAt.size() <= 50;
     }
 
@@ -41,7 +46,8 @@ service cloud.firestore {
 
     // Hardened Hospital Store Collections
     match /hospital_store/{docKey} {
-      allow get, list: if isAllowedDomainKey(docKey);
+      allow get: if isAllowedDomainKey(docKey) && isValidId(docKey);
+      allow list: if isAllowedDomainKey(docKey);
       allow create, update: if isAllowedDomainKey(docKey) &&
                               isValidId(docKey) &&
                               isValidStorePayload(incoming());

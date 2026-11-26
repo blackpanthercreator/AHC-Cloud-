@@ -66,12 +66,15 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
     setErrorMsg('');
 
     const staffMembers = store.getStaff();
-    const cleanUsername = loginUsername.trim().toLowerCase();
+    const cleanInput = loginUsername.trim().toLowerCase();
+    const cleanPassword = loginPassword.trim();
 
     const match = staffMembers.find((s) => {
       const unameMatch =
-        s.username.toLowerCase() === cleanUsername || s.name.toLowerCase() === cleanUsername;
-      const passMatch = s.password === loginPassword;
+        s.username.trim().toLowerCase() === cleanInput ||
+        s.id.trim().toLowerCase() === cleanInput ||
+        s.name.trim().toLowerCase() === cleanInput;
+      const passMatch = s.password === loginPassword || s.password.trim() === cleanPassword;
       return unameMatch && passMatch;
     });
 
@@ -80,8 +83,21 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
       return;
     }
 
-    if (match.role !== 'admin' && !match.isReceptionistAndAdmin && !match.isMasterAdmin) {
-      setErrorMsg(`Access Denied: ${match.name} does not hold Super Admin permissions.`);
+    const staffRole = (match.role || '').trim().toLowerCase();
+    const isAdmin = staffRole === 'admin' || match.isMasterAdmin === true;
+
+    if (!isAdmin) {
+      store.logActivity({
+        category: 'auth',
+        title: 'Unauthorized Admin Portal Login Blocked',
+        description: `${match.name} (${staffRole.toUpperCase()}) attempted to sign into the Master Admin Portal.`,
+        actor: match.name,
+        status: 'warning',
+        metadata: { staffId: match.id, role: staffRole },
+      });
+      setErrorMsg(
+        `Access Denied: ${match.name} is registered as ${staffRole.toUpperCase()} and cannot access the Admin Portal. Only Super Admin or Admin can log in here.`
+      );
       return;
     }
 

@@ -161,21 +161,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
 
   const handleSaveStaff = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanUsername = staffForm.username.trim().toLowerCase();
+    const duplicate = staffList.find(
+      (s) => s.username.trim().toLowerCase() === cleanUsername && (!isEditing || s.id !== staffForm.id)
+    );
+    if (duplicate) {
+      store.addToast(
+        'Duplicate Username',
+        `Username "${staffForm.username.trim()}" is already assigned to ${duplicate.name}. Please choose a unique username.`,
+        'warning',
+        'Staff Directory'
+      );
+      return;
+    }
+
     if (isEditing) {
       const existing = staffList.find((s) => s.id === staffForm.id);
+      const isNowAdmin = staffForm.role === 'admin';
       store.updateStaff({
         ...existing,
         ...staffForm,
+        name: staffForm.name.trim(),
+        username: staffForm.username.trim(),
+        password: staffForm.password.trim(),
+        department: staffForm.department.trim(),
+        specialty: staffForm.specialty.trim(),
+        phone: staffForm.phone.trim(),
+        isMasterAdmin: isNowAdmin ? existing?.isMasterAdmin : false,
+        isReceptionistAndAdmin: isNowAdmin ? existing?.isReceptionistAndAdmin : false,
       } as StaffUser);
+      store.addToast(
+        'Staff Credentials Updated',
+        `${staffForm.name.trim()} updated as ${staffForm.role.toUpperCase()} portal access.`,
+        'success',
+        'Staff Directory'
+      );
     } else {
       store.addStaff({
-        name: staffForm.name,
+        name: staffForm.name.trim(),
         role: staffForm.role,
-        username: staffForm.username,
-        password: staffForm.password,
-        department: staffForm.department,
-        specialty: staffForm.specialty,
-        phone: staffForm.phone,
+        username: staffForm.username.trim(),
+        password: staffForm.password.trim(),
+        department: staffForm.department.trim(),
+        specialty: staffForm.specialty.trim(),
+        phone: staffForm.phone.trim(),
       });
     }
 
@@ -495,11 +524,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                   onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value as Role })}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs"
                 >
-                  <option value="admin">Admin</option>
-                  <option value="receptionist">Receptionist</option>
-                  <option value="doctor">Doctor</option>
-                  <option value="lab">Lab Technician</option>
-                  <option value="pharmacy">Pharmacist</option>
+                  <option value="admin">Super Admin / Admin (All Portals Access)</option>
+                  <option value="receptionist">Receptionist (Reception Portal Only)</option>
+                  <option value="doctor">Doctor (Doctors Portal Only)</option>
+                  <option value="lab">Lab Technician (Lab Portal Only)</option>
+                  <option value="pharmacy">Pharmacist (Pharmacy Portal Only)</option>
                 </select>
               </div>
 

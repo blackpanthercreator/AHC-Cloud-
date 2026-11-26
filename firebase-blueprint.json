@@ -20,7 +20,7 @@
   "firestore": {
     "/hospital_store/{docKey}": {
       "schema": "hospital_store",
-      "description": "Contains verified hospital datasets including tokens, patients, bills, prescriptions, staff, and medical records"
+      "description": "Contains verified hospital datasets including tokens, patients, bills, expenses, prescriptions, lab_orders, staff, home_nursing, medicines, attendance, activities, saved_documents, settings, and toasts"
     }
   }
 }

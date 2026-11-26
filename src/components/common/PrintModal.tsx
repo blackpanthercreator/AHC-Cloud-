@@ -22,10 +22,12 @@ import {
   CreditCard,
   Heart,
   ClipboardList,
+  Loader2,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { AHCLogo, AHCLogoSymbol } from './AHCLogo';
 import { formatBillDate, formatBillTime, numberToWordsPKR } from '../../services/billingUtils';
+import { exportElementAsPdf } from '../../services/pdfGenerator';
 
 interface PrintModalProps {
   type: 'token' | 'prescription' | 'lab' | 'bill';
@@ -49,7 +51,10 @@ export const AlShaafiWatermark: React.FC<{ isMonochrome?: boolean }> = ({ isMono
       className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0 overflow-hidden print-watermark opacity-[0.06]"
       style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
     >
-      <div className={`relative text-center transform -rotate-12 space-y-3 flex flex-col items-center ${colorClass}`}>
+      <div
+        className={`relative text-center transform -rotate-12 space-y-3 flex flex-col items-center ${colorClass}`}
+        style={{ transform: 'rotate(-12deg)' }}
+      >
         <AHCLogoSymbol size="xl" isMonochrome={isMonochrome} />
         <div className="text-3xl sm:text-4xl font-black uppercase tracking-[0.25em] block font-serif">
           AL-SHAAFI HEALTH CARE
@@ -68,6 +73,7 @@ export const AlShaafiWatermark: React.FC<{ isMonochrome?: boolean }> = ({ isMono
 export const PrintModal: React.FC<PrintModalProps> = ({ type, data, patientData, onClose }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [showPrinterGuide, setShowPrinterGuide] = useState<boolean>(false);
+  const [isSavingPdf, setIsSavingPdf] = useState<boolean>(false);
   const [printColorMode, setPrintColorMode] = useState<'color' | 'monochrome' | 'preprinted'>(
     type === 'bill' ? 'color' : 'monochrome'
   );
@@ -163,78 +169,73 @@ export const PrintModal: React.FC<PrintModalProps> = ({ type, data, patientData,
     }
   };
 
-  const handleSaveAsPdf = () => {
-    let title = '';
-    let category: 'Prescription' | 'OPD Slip' | 'Lab Report' | 'Pharmacy Stock' | 'Attendance Report' | 'Patient Bill' | 'Other' = 'Other';
-    let patientName = '';
-    let doctorName = '';
-    let summaryText = '';
+  const handleSaveAsPdf = async () => {
+    if (isSavingPdf) return;
+    setIsSavingPdf(true);
 
-    if (type === 'token') {
-      const t = data as Token;
-      title = `OPD Token Slip - ${t.patientName} (#${t.tokenNumber})`;
-      category = 'OPD Slip';
-      patientName = t.patientName;
-      doctorName = t.doctorName;
-      summaryText = `OPD Slip #${t.tokenNumber} issued for ${t.doctorName}. Consultation fee Rs. ${t.consultationFee}.`;
-    } else if (type === 'prescription') {
-      const rx = data as Prescription;
-      title = `Prescription - ${rx.patientName}`;
-      category = 'Prescription';
-      patientName = rx.patientName;
-      doctorName = rx.doctorName;
-      summaryText = `Prescription with ${rx.medicines?.length || 0} prescribed medicines issued by ${rx.doctorName}.`;
-    } else if (type === 'lab') {
-      const lab = data as LabTestOrder;
-      title = `Lab Test Order - ${lab.patientName} (${lab.testName})`;
-      category = 'Lab Report';
-      patientName = lab.patientName;
-      summaryText = `Lab test order for ${lab.testName}. Status: ${lab.status}.`;
-    } else if (type === 'bill') {
-      const bill = data as PatientBill;
-      title = `Patient Invoice - ${bill.patientName} (${bill.billNumber})`;
-      category = 'Patient Bill';
-      patientName = bill.patientName;
-      doctorName = bill.doctorName || '';
-      summaryText = `Official Invoice ${bill.billNumber} for ${bill.patientName}. Total: Rs. ${bill.grandTotal}, Paid: Rs. ${bill.amountPaid}, Status: ${bill.paymentStatus}.`;
+    try {
+      let title = '';
+      let category: 'Prescription' | 'OPD Slip' | 'Lab Report' | 'Pharmacy Stock' | 'Attendance Report' | 'Patient Bill' | 'Other' = 'Other';
+      let patientName = '';
+      let doctorName = '';
+      let summaryText = '';
+
+      if (type === 'token') {
+        const t = data as Token;
+        title = `OPD Token Slip - ${t.patientName} (#${t.tokenNumber})`;
+        category = 'OPD Slip';
+        patientName = t.patientName;
+        doctorName = t.doctorName;
+        summaryText = `OPD Slip #${t.tokenNumber} issued for ${t.doctorName}. Consultation fee Rs. ${t.consultationFee}.`;
+      } else if (type === 'prescription') {
+        const rx = data as Prescription;
+        title = `Prescription - ${rx.patientName}`;
+        category = 'Prescription';
+        patientName = rx.patientName;
+        doctorName = rx.doctorName;
+        summaryText = `Prescription with ${rx.medicines?.length || 0} prescribed medicines issued by ${rx.doctorName}.`;
+      } else if (type === 'lab') {
+        const lab = data as LabTestOrder;
+        title = `Lab Test Order - ${lab.patientName} (${lab.testName})`;
+        category = 'Lab Report';
+        patientName = lab.patientName;
+        summaryText = `Lab test order for ${lab.testName}. Status: ${lab.status}.`;
+      } else if (type === 'bill') {
+        const bill = data as PatientBill;
+        title = `Patient Invoice - ${bill.patientName} (${bill.billNumber})`;
+        category = 'Patient Bill';
+        patientName = bill.patientName;
+        doctorName = bill.doctorName || '';
+        summaryText = `Official Invoice ${bill.billNumber} for ${bill.patientName}. Total: Rs. ${bill.grandTotal}, Paid: Rs. ${bill.amountPaid}, Status: ${bill.paymentStatus}.`;
+      }
+
+      const elem = document.getElementById('printable-letterhead-content');
+      const contentHtml = elem
+        ? elem.innerHTML
+        : `<div style="padding:20px; font-family:sans-serif;"><h2>${title}</h2><p>${summaryText}</p></div>`;
+
+      store.addSavedDocument({
+        title,
+        category,
+        patientName,
+        doctorName,
+        savedBy: 'System / Print Session',
+        fileSize: '185 KB',
+        summaryText,
+        contentHtml,
+      });
+
+      if (elem) {
+        await exportElementAsPdf(elem, { filename: title });
+        store.addToast('PDF Downloaded', `${title}.pdf saved in official A4 format.`, 'success', 'PDF Export');
+      }
+    } catch (err) {
+      console.error('PDF export error:', err);
+      store.addToast('PDF Export Notice', 'Could not generate PDF directly. Opening Print dialog instead.', 'warning', 'PDF Export');
+      handlePrint();
+    } finally {
+      setIsSavingPdf(false);
     }
-
-    const elem = document.getElementById('printable-letterhead-content');
-    const contentHtml = elem ? elem.innerHTML : `<div style="padding:20px; font-family:sans-serif;"><h2>${title}</h2><p>${summaryText}</p></div>`;
-
-    store.addSavedDocument({
-      title,
-      category,
-      patientName,
-      doctorName,
-      savedBy: 'System / Print Session',
-      fileSize: '165 KB',
-      summaryText,
-      contentHtml,
-    });
-
-    // Download PDF file
-    const element = document.createElement('a');
-    const file = new Blob([`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <title>${title}</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 30px; color: #1e293b; }
-          </style>
-        </head>
-        <body>
-          ${contentHtml}
-        </body>
-      </html>
-    `], { type: 'text/html' });
-    element.href = URL.createObjectURL(file);
-    element.download = `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.html`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
   };
 
   return (
@@ -314,11 +315,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ type, data, patientData,
 
             <button
               onClick={handleSaveAsPdf}
-              className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold px-3 py-2 rounded-lg transition-all shadow-md active:scale-95 border border-rose-500"
-              title="Save PDF file & add to Saved Documents Archive"
+              disabled={isSavingPdf}
+              className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-70 text-white text-xs font-extrabold px-3 py-2 rounded-lg transition-all shadow-md active:scale-95 border border-rose-500 cursor-pointer"
+              title="Download official A4 PDF file & archive to Saved Documents"
             >
-              <Download className="w-4 h-4" />
-              <span>Save PDF</span>
+              {isSavingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isSavingPdf ? 'Saving PDF...' : 'Save PDF'}</span>
             </button>
 
             <button
@@ -1002,7 +1004,13 @@ const PaidStamp: React.FC<{ isPaid?: boolean; isMonochrome?: boolean }> = ({ isP
   const stampColor = isMonochrome ? '#000000' : '#C81E2B';
   return (
     <div className="flex items-center justify-center pointer-events-none select-none my-1">
-      <svg className="w-24 h-24 transform -rotate-12" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        className="w-24 h-24 transform -rotate-12"
+        style={{ transform: 'rotate(-12deg)' }}
+        viewBox="0 0 120 120"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         {/* Outer Circular Ring */}
         <circle cx="60" cy="60" r="54" stroke={stampColor} strokeWidth="2.5" strokeDasharray="3 3" />
         {/* Inner Solid Ring */}
@@ -1064,7 +1072,7 @@ const BillInvoicePrintout: React.FC<{
 
   return (
     <div
-      className={`relative w-full max-w-[210mm] min-h-[297mm] mx-auto p-6 sm:p-8 rounded-none bg-white shadow-xl print-a4-sheet font-sans print:border-none print:shadow-none print:p-0 print:m-0 ${
+      className={`relative w-full max-w-[210mm] min-h-[297mm] mx-auto p-6 sm:p-8 rounded-none bg-white shadow-xl print-a4-sheet font-sans print:border-none print:shadow-none print:p-0 print:m-0 flex flex-col ${
         isPreprinted
           ? 'bg-transparent text-black border-transparent'
           : isMonochrome
@@ -1075,7 +1083,7 @@ const BillInvoicePrintout: React.FC<{
     >
       {!isPreprinted && <AlShaafiWatermark isMonochrome={isMonochrome} />}
 
-      <div className="relative z-10 flex flex-col justify-between min-h-[85vh]">
+      <div className="relative z-10 flex-1 flex flex-col justify-between">
         <div>
           {/* Top Header */}
           {!isPreprinted && (

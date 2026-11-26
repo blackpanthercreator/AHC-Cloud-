@@ -21,6 +21,8 @@ import { GeminiFloatingWidget } from './components/gemini/GeminiFloatingWidget';
 import { ExportReportsModal, ReportType } from './components/common/ExportReportsModal';
 import { Windows11Taskbar } from './components/common/Windows11Taskbar';
 import { LiquidAmbientBackground } from './components/common/LiquidAmbientBackground';
+import { PWAInstallButton, OfflineIndicator } from './components/common/PWAInstallButton';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { AssistantRole } from './services/gemini';
 import {
   LogOut,
@@ -46,9 +48,39 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<{
     type: 'staff' | 'patient';
     data: StaffUser | Patient;
-  } | null>(null);
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem('ahc_active_session');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
-  const [activePortalRole, setActivePortalRole] = useState<Role | null>(null);
+  const isAdminStaff = (staff: StaffUser) =>
+    (staff.role || '').trim().toLowerCase() === 'admin' || staff.isMasterAdmin === true;
+
+  const [activePortalRole, setActivePortalRole] = useState<Role | null>(() => {
+    try {
+      const saved = localStorage.getItem('ahc_active_session');
+      if (!saved) return null;
+      const user = JSON.parse(saved);
+      if (user.type === 'patient') return 'patient';
+      if (user.type === 'staff') {
+        const staff = user.data as StaffUser;
+        if (isAdminStaff(staff)) {
+          const savedRole = localStorage.getItem('ahc_active_role') as Role | null;
+          const allowedAdminPortals: Role[] = ['admin', 'receptionist', 'doctor', 'lab', 'pharmacy'];
+          return savedRole && allowedAdminPortals.includes(savedRole) ? savedRole : 'admin';
+        }
+        // Strict role enforcement: non-admin staff always load strictly into their assigned portal
+        return staff.role;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -62,10 +94,24 @@ export default function App() {
     patientId?: string;
   }>({ isOpen: false, type: 'attendance' });
 
+  const isOnline = useOnlineStatus();
+
   // Terminal Inactivity Auto-Lock & Privacy Shield State
   const [isScreenLocked, setIsScreenLocked] = useState(false);
   const [unlockPassword, setUnlockPassword] = useState('');
   const [unlockError, setUnlockError] = useState('');
+
+  useEffect(() => {
+    const handleOfflineReady = () => {
+      store.addToast(
+        'Offline Mode Ready',
+        'AHC Cloud is cached locally so staff can continue working if internet drops.',
+        'success'
+      );
+    };
+    window.addEventListener('ahc_pwa_offline_ready', handleOfflineReady);
+    return () => window.removeEventListener('ahc_pwa_offline_ready', handleOfflineReady);
+  }, []);
 
   // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Ctrl+J, Ctrl+M, Shift+?)
   useEffect(() => {
@@ -184,10 +230,15 @@ export default function App() {
               updated.photoUrl !== cur.photoUrl ||
               updated.department !== cur.department ||
               updated.phone !== cur.phone ||
+              updated.isMasterAdmin !== cur.isMasterAdmin ||
               updated.isReceptionistAndAdmin !== cur.isReceptionistAndAdmin ||
               updated.password !== cur.password
             ) {
               setCurrentUser({ type: 'staff', data: updated });
+              if (!isAdminStaff(updated) && activePortalRole !== updated.role) {
+                setActivePortalRole(updated.role);
+                localStorage.setItem('ahc_active_role', updated.role);
+              }
             }
           }
         } else {
@@ -219,13 +270,63 @@ export default function App() {
       setActivePortalRole('patient');
       localStorage.setItem('ahc_active_role', 'patient');
     } else {
-      const roleToSet = portalRole || (user.data as StaffUser).role;
+      const staff = user.data as StaffUser;
+      const roleToSet: Role = isAdminStaff(staff)
+        ? portalRole && portalRole !== 'patient'
+          ? portalRole
+          : 'admin'
+        : staff.role;
+
       setActivePortalRole(roleToSet);
       localStorage.setItem('ahc_active_role', roleToSet);
     }
   };
 
   const [selectedLoginRole, setSelectedLoginRole] = useState<Role | 'portal'>('receptionist');
+
+  // Enforce strict role-based workspace switcher boundaries
+  const handleRoleSwitch = (targetRole: Role) => {
+    if (!currentUser) {
+      setSelectedLoginRole(targetRole);
+      if (targetRole === 'admin') {
+        setIsAdminModalOpen(true);
+      }
+      return;
+    }
+
+    if (currentUser.type === 'patient') {
+      setActivePortalRole('patient');
+      localStorage.setItem('ahc_active_role', 'patient');
+      if (targetRole !== 'patient') {
+        store.addToast('Access Restricted', 'Patient accounts can only access the Patient Vault portal.', 'info');
+      }
+      return;
+    }
+
+    const staff = currentUser.data as StaffUser;
+
+    // Only Super Admin / Admin can access all staff portals
+    if (isAdminStaff(staff)) {
+      if (targetRole === 'patient') {
+        store.addToast('Patient Vault', 'Patient Vault requires signing in with a Patient ID & PIN.', 'info');
+        return;
+      }
+      setActivePortalRole(targetRole);
+      localStorage.setItem('ahc_active_role', targetRole);
+      return;
+    }
+
+    // All non-admin staff (doctor, receptionist, lab, pharmacy) are strictly locked to their own assigned portal
+    setActivePortalRole(staff.role);
+    localStorage.setItem('ahc_active_role', staff.role);
+    if (targetRole !== staff.role) {
+      store.addToast(
+        'Access Restricted',
+        `${staff.name} (${staff.role.toUpperCase()}) can only access the ${staff.role.toUpperCase()} Portal. Only Admin / Super Admin can access all portals.`,
+        'warning'
+      );
+    }
+  };
 
   // Inactivity auto-lock timer to protect sensitive hospital data
   useEffect(() => {
@@ -296,12 +397,7 @@ export default function App() {
         <Windows11Taskbar
           currentUser={null}
           activePortalRole={null}
-          onSwitchRole={(role) => {
-            setSelectedLoginRole(role);
-            if (role === 'admin') {
-              setIsAdminModalOpen(true);
-            }
-          }}
+          onSwitchRole={(role) => handleRoleSwitch(role)}
           onOpenGeminiChat={(role, prompt) => {
             if (role) setGeminiChatRole(role);
             if (prompt) setGeminiChatPrompt(prompt);
@@ -344,10 +440,7 @@ export default function App() {
           onClose={() => setIsCommandPaletteOpen(false)}
           currentUser={null}
           activePortalRole={null}
-          onRoleSwitch={(role) => {
-            setSelectedLoginRole(role);
-            if (role === 'admin') setIsAdminModalOpen(true);
-          }}
+          onRoleSwitch={(role) => handleRoleSwitch(role)}
         />
 
         {exportReportModal.isOpen && (
@@ -358,6 +451,8 @@ export default function App() {
             onClose={() => setExportReportModal((prev) => ({ ...prev, isOpen: false }))}
           />
         )}
+
+        <OfflineIndicator />
       </div>
     );
   }
@@ -387,11 +482,11 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Super Admin & Hospital Admin Universal Portal Switcher (Gulab Khan, Hassan, Awais) */}
-            {isStaff && staffData?.role === 'admin' && (
+            {/* Super Admin & Hospital Admin Universal Portal Switcher */}
+            {isStaff && staffData && isAdminStaff(staffData) && (
               <div className="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-xl text-[11px] font-bold">
                 <button
-                  onClick={() => setActivePortalRole('admin')}
+                  onClick={() => handleRoleSwitch('admin')}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     activePortalRole === 'admin' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -399,7 +494,7 @@ export default function App() {
                   Admin
                 </button>
                 <button
-                  onClick={() => setActivePortalRole('receptionist')}
+                  onClick={() => handleRoleSwitch('receptionist')}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     activePortalRole === 'receptionist' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -407,7 +502,7 @@ export default function App() {
                   Reception
                 </button>
                 <button
-                  onClick={() => setActivePortalRole('doctor')}
+                  onClick={() => handleRoleSwitch('doctor')}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     activePortalRole === 'doctor' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -415,7 +510,7 @@ export default function App() {
                   Doctor
                 </button>
                 <button
-                  onClick={() => setActivePortalRole('lab')}
+                  onClick={() => handleRoleSwitch('lab')}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     activePortalRole === 'lab' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -423,7 +518,7 @@ export default function App() {
                   Lab
                 </button>
                 <button
-                  onClick={() => setActivePortalRole('pharmacy')}
+                  onClick={() => handleRoleSwitch('pharmacy')}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     activePortalRole === 'pharmacy' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -433,37 +528,23 @@ export default function App() {
               </div>
             )}
 
-            {/* Dual Role Toggle for Gulab Khan & Hassan */}
-            {isStaff && staffData?.isReceptionistAndAdmin && staffData?.role !== 'admin' && (
-              <div className="flex items-center bg-slate-100 border border-slate-200 p-1 rounded-xl text-xs font-semibold">
-                <button
-                  onClick={() => setActivePortalRole('receptionist')}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
-                    activePortalRole === 'receptionist'
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Reception
-                </button>
-                <button
-                  onClick={() => setActivePortalRole('admin')}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
-                    activePortalRole === 'admin'
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Admin
-                </button>
-              </div>
-            )}
-
-            {/* Live Sync Status Indicator */}
-            <div className="hidden lg:flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold px-2.5 py-1 rounded-lg">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live Sync Active
+            {/* Live Sync / Offline Status Indicator */}
+            <div
+              className={`hidden lg:flex items-center gap-1.5 border text-[11px] font-bold px-2.5 py-1 rounded-lg ${
+                isOnline
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-300'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500 animate-pulse'
+                }`}
+              ></span>
+              {isOnline ? 'Live Sync Active' : 'Offline Mode (Local)'}
             </div>
+
+            <PWAInstallButton variant="light" />
 
             {/* Gemini AI Hospital Assistant Trigger Button */}
             <button
@@ -575,10 +656,7 @@ export default function App() {
           onClose={() => setIsCommandPaletteOpen(false)}
           currentUser={currentUser}
           activePortalRole={activePortalRole}
-          onRoleSwitch={(role) => {
-            setActivePortalRole(role);
-            localStorage.setItem('ahc_active_role', role);
-          }}
+          onRoleSwitch={(role) => handleRoleSwitch(role)}
         />
       )}
 
@@ -619,7 +697,7 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => {
-                if (isStaff && staffData?.role === 'admin') {
+                if (isStaff && staffData && isAdminStaff(staffData)) {
                   setActivePortalRole('admin');
                 } else {
                   setIsAdminModalOpen(true);
@@ -695,10 +773,7 @@ export default function App() {
       <Windows11Taskbar
         currentUser={currentUser}
         activePortalRole={activePortalRole}
-        onSwitchRole={(role) => {
-          setActivePortalRole(role);
-          localStorage.setItem('ahc_active_role', role);
-        }}
+        onSwitchRole={(role) => handleRoleSwitch(role)}
         onOpenGeminiChat={(role, prompt) => {
           if (role) setGeminiChatRole(role);
           if (prompt) setGeminiChatPrompt(prompt);
@@ -773,6 +848,8 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }

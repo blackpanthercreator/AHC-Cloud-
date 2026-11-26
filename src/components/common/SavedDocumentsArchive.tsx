@@ -16,7 +16,9 @@ import {
   Sparkles,
   ShieldCheck,
   ExternalLink,
+  Loader2,
 } from 'lucide-react';
+import { exportHtmlAsPdf } from '../../services/pdfGenerator';
 
 interface SavedDocumentsArchiveProps {
   currentUser?: StaffUser | null;
@@ -27,6 +29,7 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [viewingDoc, setViewingDoc] = useState<SavedDocument | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     const syncDocs = () => {
@@ -54,20 +57,26 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
     iframe.style.border = '0';
     document.body.appendChild(iframe);
 
+    const styleTags = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((tag) => tag.outerHTML)
+      .join('\n');
+
     const frameDoc = iframe.contentWindow?.document || iframe.contentDocument;
     if (frameDoc) {
       frameDoc.open();
       frameDoc.write(`
         <!DOCTYPE html>
-        <html>
+        <html class="light">
           <head>
             <title>${doc.title}</title>
+            ${styleTags}
             <style>
-              body { font-family: system-ui, -apple-system, sans-serif; padding: 25px; color: #0f172a; }
-              @media print { body { padding: 0; } }
+              @page { size: A4 portrait; margin: 0; }
+              html, body { margin: 0; padding: 0; background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              .print-a4-sheet { width: 210mm !important; min-height: 297mm !important; background: #ffffff !important; color: #000000 !important; margin: 0 auto !important; box-shadow: none !important; box-sizing: border-box !important; }
             </style>
           </head>
-          <body>
+          <body class="bg-white text-black">
             ${doc.contentHtml}
           </body>
         </html>
@@ -85,40 +94,19 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
     }
   };
 
-  const handleDownloadPdf = (doc: SavedDocument) => {
-    // Generate downloadable HTML / PDF file blob
-    const element = document.createElement('a');
-    const file = new Blob([`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <title>${doc.title}</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 25px; color: #1e293b; line-height: 1.5; }
-            h1, h2, h3 { color: #0f172a; }
-            .header { border-bottom: 2px solid #cbd5e1; padding-bottom: 12px; margin-bottom: 20px; }
-            .footer { font-size: 10px; color: #64748b; margin-top: 40px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h2 style="margin:0; color:#D91B36;">AL-SHAAFI HEALTHCARE - SAVED PDF DOCUMENT</h2>
-            <p style="margin:4px 0; font-size:12px;">Saved on: ${doc.date} | Saved By: ${doc.savedBy}</p>
-          </div>
-          ${doc.contentHtml}
-          <div class="footer">
-            Generated & Archived by AHC Cloud Hospital Portal • Document ID: ${doc.id}
-          </div>
-        </body>
-      </html>
-    `], { type: 'text/html' });
-    element.href = URL.createObjectURL(file);
-    element.download = `${doc.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${doc.id}.html`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-    store.addToast('PDF File Downloaded', `Downloaded document "${doc.title}"`, 'success', 'Saved Vault');
+  const handleDownloadPdf = async (doc: SavedDocument) => {
+    if (downloadingId) return;
+    setDownloadingId(doc.id);
+    try {
+      await exportHtmlAsPdf(doc.contentHtml, `${doc.title}_${doc.id}`);
+      store.addToast('PDF File Downloaded', `Downloaded "${doc.title}.pdf" in A4 format`, 'success', 'Saved Vault');
+    } catch (err) {
+      console.error('Vault PDF export error:', err);
+      store.addToast('PDF Export Notice', 'Could not generate PDF directly. Opening Print dialog instead.', 'warning', 'Saved Vault');
+      handlePrintDocument(doc);
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   const filteredDocs = documents.filter((doc) => {
@@ -136,7 +124,7 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
     return matchesSearch && matchesCat;
   });
 
-  const categories = ['all', 'Prescription', 'OPD Slip', 'Lab Report', 'Pharmacy Stock', 'Attendance Report'];
+  const categories = ['all', 'Patient Bill', 'Prescription', 'OPD Slip', 'Lab Report', 'Pharmacy Stock', 'Attendance Report'];
 
   return (
     <div className="space-y-6">
@@ -260,10 +248,11 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
 
                 <button
                   onClick={() => handleDownloadPdf(doc)}
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-extrabold text-xs p-2 rounded-xl transition-all"
-                  title="Download HTML / PDF"
+                  disabled={downloadingId === doc.id}
+                  className="bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 border border-rose-200 font-extrabold text-xs p-2 rounded-xl transition-all cursor-pointer"
+                  title="Download Official A4 PDF"
                 >
-                  <Download className="w-4 h-4" />
+                  {downloadingId === doc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                 </button>
 
                 <button
@@ -289,8 +278,8 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
 
       {/* PREVIEW DOCUMENT MODAL */}
       {viewingDoc && (
-        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
             <div className="p-4 bg-slate-900 text-white flex justify-between items-center border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-rose-400" />
@@ -303,29 +292,32 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleDownloadPdf(viewingDoc)}
-                  className="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1"
+                  disabled={downloadingId === viewingDoc.id}
+                  className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-extrabold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> Download
+                  {downloadingId === viewingDoc.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  {downloadingId === viewingDoc.id ? 'Generating...' : 'Download PDF'}
                 </button>
                 <button
                   onClick={() => handlePrintDocument(viewingDoc)}
-                  className="bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1"
+                  className="bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" /> Print
                 </button>
                 <button
                   onClick={() => setViewingDoc(null)}
-                  className="p-1.5 text-slate-400 hover:text-white rounded-lg"
+                  className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* Render HTML content safely in a contained preview box */}
-            <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
+            {/* Render HTML content safely in an isolated pure-white A4 preview box */}
+            <div className="p-4 sm:p-6 overflow-auto flex-1 bg-slate-200 flex justify-center">
               <div
-                className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm"
+                className="bg-white text-black shadow-lg"
+                style={{ backgroundColor: '#ffffff', color: '#000000', colorScheme: 'light' }}
                 dangerouslySetInnerHTML={{ __html: viewingDoc.contentHtml }}
               />
             </div>

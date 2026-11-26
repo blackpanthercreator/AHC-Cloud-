@@ -1,5 +1,5 @@
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   savePatientToSupabase,
   saveTokenToSupabase,
@@ -825,10 +825,118 @@ class StoreService {
   private cache: Record<string, any> = {};
   private cachedFinancials: any = null;
   private cachedPatientBookings: any = null;
+  private offlinePendingKeys: Set<string> = new Set();
 
   constructor() {
     this.initLocalStorage();
+    this.loadOfflinePendingKeys();
     this.initFirestoreSync();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.flushOfflineQueue();
+      });
+    }
+  }
+
+  private loadOfflinePendingKeys() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem('ahc_offline_pending_keys');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          this.offlinePendingKeys = new Set(parsed.map(String));
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private persistOfflinePendingKeys() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem('ahc_offline_pending_keys', JSON.stringify(Array.from(this.offlinePendingKeys)));
+    } catch {
+      // ignore
+    }
+  }
+
+  public getPendingOfflineSyncCount(): number {
+    return this.offlinePendingKeys.size;
+  }
+
+  public async flushOfflineQueue() {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (this.offlinePendingKeys.size === 0) return;
+
+    const pending = Array.from(this.offlinePendingKeys);
+    const keyToLsMap: Record<string, string> = {
+      staff: 'ahc_staff',
+      patients: 'ahc_patients',
+      tokens: 'ahc_tokens',
+      prescriptions: 'ahc_prescriptions',
+      lab_orders: 'ahc_lab_orders',
+      attendance: 'ahc_attendance',
+      home_nursing: 'ahc_home_nursing',
+      toasts: 'ahc_toasts',
+      settings: 'ahc_settings',
+      medicines: 'ahc_medicines',
+      saved_documents: 'ahc_saved_documents',
+      bills: 'ahc_bills',
+      expenses: 'ahc_expenses',
+      activities: 'ahc_activities',
+    };
+
+    for (const key of pending) {
+      try {
+        let data = this.cache[key];
+        if (data === undefined && typeof localStorage !== 'undefined' && keyToLsMap[key]) {
+          const raw = localStorage.getItem(keyToLsMap[key]);
+          if (raw) data = JSON.parse(raw);
+        }
+        if (data !== undefined) {
+          const cleanData = Array.isArray(data) ? deduplicateById(data) : data;
+          const sanitized = sanitizeForFirestore(cleanData);
+          const docRef = doc(db, 'hospital_store', key);
+          await setDoc(docRef, {
+            data: sanitized,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        this.offlinePendingKeys.delete(key);
+      } catch (err) {
+        console.warn(`[Offline Sync] Deferred retry for ${key}:`, err);
+      }
+    }
+
+    this.persistOfflinePendingKeys();
+
+    try {
+      await syncAllStoreDataToSupabase({
+        patients: this.getPatients(),
+        tokens: this.getTokens(),
+        bills: this.getBills(),
+        prescriptions: this.getPrescriptions(),
+        labOrders: this.getLabOrders(),
+        medicines: this.getMedicines(),
+        staff: this.getStaff(),
+        attendance: this.getAttendance(),
+        homeNursing: this.getHomeNursing(),
+        savedDocuments: this.getSavedDocuments(),
+      });
+    } catch (err) {
+      console.warn('[Offline Sync] Supabase batch sync deferred:', err);
+    }
+
+    this.notify();
+    if (this.offlinePendingKeys.size === 0 && pending.length > 0) {
+      this.addToast(
+        'Cloud Sync Restored',
+        `Synced ${pending.length} offline collection(s) back to hospital cloud.`,
+        'success'
+      );
+    }
   }
 
   private getCollection<T>(key: string, lsKey: string, initial: T): T {
@@ -927,15 +1035,17 @@ class StoreService {
               setDoc(docRef, {
                 data: sanitizeForFirestore(cleanSeed),
                 updatedAt: new Date().toISOString(),
-              }).catch(() => {});
+              }).catch((err) => {
+                handleFirestoreError(err, OperationType.CREATE, `hospital_store/${key}`);
+              });
             }
           },
           (err) => {
-            console.warn(`Firestore sync listener notice for ${key}:`, err);
+            handleFirestoreError(err, OperationType.GET, `hospital_store/${key}`);
           }
         );
       } catch (err) {
-        console.error(`Firestore listener error for ${key}:`, err);
+        handleFirestoreError(err, OperationType.GET, `hospital_store/${key}`);
       }
     });
   }
@@ -945,16 +1055,34 @@ class StoreService {
     const sanitized = sanitizeForFirestore(cleanData);
     const jsonStr = JSON.stringify(sanitized);
     this.lastSyncedJson[docKey] = jsonStr;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      this.offlinePendingKeys.add(docKey);
+      this.persistOfflinePendingKeys();
+      return;
+    }
+
     try {
       const docRef = doc(db, 'hospital_store', docKey);
       setDoc(docRef, {
         data: sanitized,
         updatedAt: new Date().toISOString(),
-      }).catch((err) => {
-        console.error(`Failed to push ${docKey} to Firestore:`, err);
-      });
+      })
+        .then(() => {
+          if (this.offlinePendingKeys.has(docKey)) {
+            this.offlinePendingKeys.delete(docKey);
+            this.persistOfflinePendingKeys();
+          }
+        })
+        .catch((err) => {
+          this.offlinePendingKeys.add(docKey);
+          this.persistOfflinePendingKeys();
+          handleFirestoreError(err, OperationType.WRITE, `hospital_store/${docKey}`);
+        });
     } catch (err) {
-      console.error(`Error in syncToFirestore for ${docKey}:`, err);
+      this.offlinePendingKeys.add(docKey);
+      this.persistOfflinePendingKeys();
+      handleFirestoreError(err, OperationType.WRITE, `hospital_store/${docKey}`);
     }
   }
 
@@ -1155,6 +1283,12 @@ class StoreService {
     const newStaff: StaffUser = {
       ...staff,
       id,
+      name: staff.name.trim(),
+      username: staff.username.trim(),
+      password: staff.password.trim(),
+      department: staff.department?.trim() || '',
+      specialty: staff.specialty?.trim() || '',
+      phone: staff.phone?.trim() || '',
     };
     all.push(newStaff);
     this.setCollection('staff', 'ahc_staff', all);
@@ -1165,9 +1299,18 @@ class StoreService {
   }
 
   public updateStaff(staff: StaffUser) {
-    const all = this.getStaff().map((s) => (s.id === staff.id ? staff : s));
+    const normalizedStaff: StaffUser = {
+      ...staff,
+      name: staff.name.trim(),
+      username: staff.username.trim(),
+      password: staff.password.trim(),
+      department: staff.department?.trim() || '',
+      specialty: staff.specialty?.trim() || '',
+      phone: staff.phone?.trim() || '',
+    };
+    const all = this.getStaff().map((s) => (s.id === normalizedStaff.id ? normalizedStaff : s));
     this.setCollection('staff', 'ahc_staff', all);
-    saveStaffToSupabase(staff).catch((err) => console.warn('[Supabase] Staff update sync notice:', err));
+    saveStaffToSupabase(normalizedStaff).catch((err) => console.warn('[Supabase] Staff update sync notice:', err));
     this.notify();
   }
 

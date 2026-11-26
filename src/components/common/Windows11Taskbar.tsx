@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Role, StaffUser, Patient } from '../../types';
 import { AssistantRole } from '../../services/gemini';
 import { store } from '../../services/store';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { AppTheme } from './ThemeToggle';
 import {
   Search,
@@ -22,6 +23,7 @@ import {
   Volume2,
   VolumeX,
   Wifi,
+  WifiOff,
   LogOut,
   Sun,
   Moon,
@@ -67,6 +69,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
   const [hoveredApp, setHoveredApp] = useState<string | null>(null);
   const [unreadToastsCount, setUnreadToastsCount] = useState(0);
   const [waitingQueueCount, setWaitingQueueCount] = useState(0);
+  const isOnline = useOnlineStatus();
 
   const startMenuRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -74,6 +77,17 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
   const isStaff = currentUser?.type === 'staff';
   const staffData = isStaff ? (currentUser?.data as StaffUser) : null;
   const patientData = !isStaff ? (currentUser?.data as Patient) : null;
+  const isAdminUser = Boolean(
+    isStaff && staffData && ((staffData.role || '').trim().toLowerCase() === 'admin' || staffData.isMasterAdmin === true)
+  );
+
+  const canAccessRole = (targetRole?: Role): boolean => {
+    if (!targetRole) return true;
+    if (!currentUser) return true; // Logged out: clicking jumps to that portal's login tab
+    if (!isStaff || !staffData) return targetRole === 'patient';
+    if (isAdminUser) return targetRole !== 'patient';
+    return staffData.role === targetRole;
+  };
 
   // Real-time clock update (every 1 second)
   useEffect(() => {
@@ -208,11 +222,11 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       name: 'Queue Tracker',
       desc: 'Live room caller & audio chime',
       icon: Clock,
+      role: 'receptionist' as Role,
       badge: waitingQueueCount > 0 ? `${waitingQueueCount} waiting` : undefined,
       color: 'from-teal-500 to-cyan-600',
       action: () => {
         if (activePortalRole === 'receptionist' || activePortalRole === 'admin') {
-          // Send event to open queue tab
           window.dispatchEvent(new CustomEvent('ahc_open_queue_tab'));
         } else {
           onSwitchRole('receptionist');
@@ -281,6 +295,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       name: 'Audit Log',
       desc: 'System event timeline',
       icon: Activity,
+      role: 'admin' as Role,
       color: 'from-teal-600 to-emerald-800',
       action: () => {
         onSwitchRole('admin');
@@ -292,11 +307,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       name: 'Firewall & Security',
       desc: 'WAF & Anti-Hacking Shield',
       icon: ShieldAlert,
+      role: 'admin' as Role,
       badge: 'Active',
       color: 'from-slate-900 via-teal-900 to-emerald-800',
       action: () => {
         onSwitchRole('admin');
-        window.dispatchEvent(new CustomEvent('ahc_open_security_tab'));
+        if (isAdminUser) {
+          window.dispatchEvent(new CustomEvent('ahc_open_security_tab'));
+        }
         setIsStartOpen(false);
       },
     },
@@ -357,28 +375,39 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 {filteredPinnedApps.map((app) => {
                   const Icon = app.icon;
                   const isActive = app.role && activePortalRole === app.role;
+                  const isLocked = Boolean(currentUser && app.role && !canAccessRole(app.role));
                   return (
                     <button
                       key={app.id}
                       onClick={app.action}
-                      className={`relative flex flex-col items-center justify-center p-3 rounded-2xl transition-all cursor-pointer group text-center ${
-                        isActive
-                          ? 'bg-teal-500/15 border border-teal-500/40 shadow-xs'
-                          : 'hover:bg-white/60 dark:hover:bg-slate-800/60 hover:-translate-y-0.5 active:scale-95 border border-transparent'
+                      title={isLocked ? 'Restricted: Only your assigned portal or Admin access allowed' : app.desc}
+                      className={`relative flex flex-col items-center justify-center p-3 rounded-2xl transition-all group text-center ${
+                        isLocked
+                          ? 'opacity-45 cursor-not-allowed border border-transparent'
+                          : isActive
+                          ? 'bg-teal-500/15 border border-teal-500/40 shadow-xs cursor-pointer'
+                          : 'hover:bg-white/60 dark:hover:bg-slate-800/60 hover:-translate-y-0.5 active:scale-95 border border-transparent cursor-pointer'
                       }`}
                     >
                       <div
-                        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${app.color} text-white flex items-center justify-center shadow-md mb-2 group-hover:scale-110 transition-transform`}
+                        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${app.color} text-white flex items-center justify-center shadow-md mb-2 ${
+                          isLocked ? '' : 'group-hover:scale-110'
+                        } transition-transform relative`}
                       >
                         <Icon className="w-5 h-5" />
+                        {isLocked && (
+                          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center border border-slate-700">
+                            <Lock className="w-2.5 h-2.5" />
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-1">
                         {app.name}
                       </span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                        {app.desc}
+                        {isLocked ? 'Locked Portal' : app.desc}
                       </span>
-                      {app.badge && (
+                      {app.badge && !isLocked && (
                         <span className="mt-1 px-1.5 py-0.2 bg-teal-600 text-white rounded-full text-[9px] font-black animate-pulse">
                           {app.badge}
                         </span>
@@ -402,8 +431,13 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                   <div
                     key={t.id}
                     onClick={() => {
-                      onSwitchRole('doctor');
-                      setIsStartOpen(false);
+                      if (canAccessRole('doctor')) {
+                        onSwitchRole('doctor');
+                        setIsStartOpen(false);
+                      } else if (canAccessRole('receptionist')) {
+                        onSwitchRole('receptionist');
+                        setIsStartOpen(false);
+                      }
                     }}
                     className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer border border-transparent hover:border-slate-200/50"
                   >
@@ -424,8 +458,10 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                   <div
                     key={b.id}
                     onClick={() => {
-                      onSwitchRole('receptionist');
-                      setIsStartOpen(false);
+                      if (canAccessRole('receptionist')) {
+                        onSwitchRole('receptionist');
+                        setIsStartOpen(false);
+                      }
                     }}
                     className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer border border-transparent hover:border-slate-200/50"
                   >
@@ -573,10 +609,20 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 bg-white/40 dark:bg-slate-800/40 p-2 rounded-xl border border-white/40 dark:border-white/10">
                 <span className="flex items-center gap-1.5 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  {isOnline ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <WifiOff className="w-3.5 h-3.5 text-amber-500" />
+                  )}
                   Live Sync Status
                 </span>
-                <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">Online</span>
+                <span
+                  className={`font-mono text-[11px] font-bold ${
+                    isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {isOnline ? 'Online' : 'Offline Mode'}
+                </span>
               </div>
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 bg-white/40 dark:bg-slate-800/40 p-2 rounded-xl border border-white/40 dark:border-white/10">
                 <span className="flex items-center gap-1.5 font-bold">
@@ -671,12 +717,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 onClick={() => onSwitchRole('receptionist')}
                 onMouseEnter={() => setHoveredApp('reception')}
                 onMouseLeave={() => setHoveredApp(null)}
-                className={`relative p-2 rounded-xl transition-all cursor-pointer ${
-                  activePortalRole === 'receptionist'
-                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs'
-                    : 'hover:bg-white/60 dark:hover:bg-white/10'
+                className={`relative p-2 rounded-xl transition-all ${
+                  !canAccessRole('receptionist')
+                    ? 'opacity-35 cursor-not-allowed'
+                    : activePortalRole === 'receptionist'
+                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs cursor-pointer'
+                    : 'hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer'
                 }`}
-                title="Receptionist Desk & Billing"
+                title={canAccessRole('receptionist') ? 'Receptionist Desk & Billing' : 'Locked (Receptionist / Admin only)'}
               >
                 <Stethoscope
                   className={`w-4 h-4 ${
@@ -688,7 +736,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 )}
                 {hoveredApp === 'reception' && (
                   <span className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-white whitespace-nowrap shadow-md pointer-events-none">
-                    Reception Desk
+                    Reception Desk {!canAccessRole('receptionist') ? '(Locked)' : ''}
                   </span>
                 )}
               </button>
@@ -698,12 +746,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 onClick={() => onSwitchRole('doctor')}
                 onMouseEnter={() => setHoveredApp('doctor')}
                 onMouseLeave={() => setHoveredApp(null)}
-                className={`relative p-2 rounded-xl transition-all cursor-pointer ${
-                  activePortalRole === 'doctor'
-                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs'
-                    : 'hover:bg-white/60 dark:hover:bg-white/10'
+                className={`relative p-2 rounded-xl transition-all ${
+                  !canAccessRole('doctor')
+                    ? 'opacity-35 cursor-not-allowed'
+                    : activePortalRole === 'doctor'
+                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs cursor-pointer'
+                    : 'hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer'
                 }`}
-                title="Doctor OPD Consultation"
+                title={canAccessRole('doctor') ? 'Doctor OPD Consultation' : 'Locked (Doctor / Admin only)'}
               >
                 <Users
                   className={`w-4 h-4 ${
@@ -715,7 +765,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 )}
                 {hoveredApp === 'doctor' && (
                   <span className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-white whitespace-nowrap shadow-md pointer-events-none">
-                    Doctor Clinic
+                    Doctor Clinic {!canAccessRole('doctor') ? '(Locked)' : ''}
                   </span>
                 )}
               </button>
@@ -725,12 +775,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 onClick={() => onSwitchRole('lab')}
                 onMouseEnter={() => setHoveredApp('lab')}
                 onMouseLeave={() => setHoveredApp(null)}
-                className={`relative p-2 rounded-xl transition-all cursor-pointer ${
-                  activePortalRole === 'lab'
-                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs'
-                    : 'hover:bg-white/60 dark:hover:bg-white/10'
+                className={`relative p-2 rounded-xl transition-all ${
+                  !canAccessRole('lab')
+                    ? 'opacity-35 cursor-not-allowed'
+                    : activePortalRole === 'lab'
+                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs cursor-pointer'
+                    : 'hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer'
                 }`}
-                title="Pathology Lab Reports"
+                title={canAccessRole('lab') ? 'Pathology Lab Reports' : 'Locked (Lab / Admin only)'}
               >
                 <FlaskConical
                   className={`w-4 h-4 ${
@@ -742,7 +794,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 )}
                 {hoveredApp === 'lab' && (
                   <span className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-white whitespace-nowrap shadow-md pointer-events-none">
-                    Pathology Lab
+                    Pathology Lab {!canAccessRole('lab') ? '(Locked)' : ''}
                   </span>
                 )}
               </button>
@@ -752,12 +804,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 onClick={() => onSwitchRole('pharmacy')}
                 onMouseEnter={() => setHoveredApp('pharmacy')}
                 onMouseLeave={() => setHoveredApp(null)}
-                className={`relative p-2 rounded-xl transition-all cursor-pointer ${
-                  activePortalRole === 'pharmacy'
-                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs'
-                    : 'hover:bg-white/60 dark:hover:bg-white/10'
+                className={`relative p-2 rounded-xl transition-all ${
+                  !canAccessRole('pharmacy')
+                    ? 'opacity-35 cursor-not-allowed'
+                    : activePortalRole === 'pharmacy'
+                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs cursor-pointer'
+                    : 'hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer'
                 }`}
-                title="Central Pharmacy Dispensing"
+                title={canAccessRole('pharmacy') ? 'Central Pharmacy Dispensing' : 'Locked (Pharmacy / Admin only)'}
               >
                 <Pill
                   className={`w-4 h-4 ${
@@ -769,7 +823,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 )}
                 {hoveredApp === 'pharmacy' && (
                   <span className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-white whitespace-nowrap shadow-md pointer-events-none">
-                    Central Pharmacy
+                    Central Pharmacy {!canAccessRole('pharmacy') ? '(Locked)' : ''}
                   </span>
                 )}
               </button>
@@ -779,12 +833,14 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 onClick={() => onSwitchRole('admin')}
                 onMouseEnter={() => setHoveredApp('admin')}
                 onMouseLeave={() => setHoveredApp(null)}
-                className={`relative p-2 rounded-xl transition-all cursor-pointer ${
-                  activePortalRole === 'admin'
-                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs'
-                    : 'hover:bg-white/60 dark:hover:bg-white/10'
+                className={`relative p-2 rounded-xl transition-all ${
+                  !canAccessRole('admin')
+                    ? 'opacity-35 cursor-not-allowed'
+                    : activePortalRole === 'admin'
+                    ? 'bg-white/80 dark:bg-slate-800/80 shadow-xs cursor-pointer'
+                    : 'hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer'
                 }`}
-                title="Super Admin ERP Console"
+                title={canAccessRole('admin') ? 'Super Admin ERP Console' : 'Locked (Super Admin / Admin only)'}
               >
                 <ShieldCheck
                   className={`w-4 h-4 ${
@@ -796,7 +852,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 )}
                 {hoveredApp === 'admin' && (
                   <span className="absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900/90 text-white whitespace-nowrap shadow-md pointer-events-none">
-                    Admin Command
+                    Admin Command {!canAccessRole('admin') ? '(Locked)' : ''}
                   </span>
                 )}
               </button>
@@ -910,12 +966,24 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
                 {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               </button>
 
-              {/* Real-time Cloud Sync Pulse */}
+              {/* Real-time Cloud Sync / Offline Status */}
               <div
-                className="p-1.5 text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-xl cursor-default"
-                title="Cloud Firestore Real-Time Sync: Connected"
+                className={`p-1.5 rounded-xl cursor-default ${
+                  isOnline
+                    ? 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                }`}
+                title={
+                  isOnline
+                    ? 'Cloud Firestore Real-Time Sync: Connected'
+                    : 'Offline Mode: Local storage & service worker active'
+                }
               >
-                <Wifi className="w-3.5 h-3.5 animate-pulse" />
+                {isOnline ? (
+                  <Wifi className="w-3.5 h-3.5 animate-pulse" />
+                ) : (
+                  <WifiOff className="w-3.5 h-3.5 animate-pulse" />
+                )}
               </div>
 
               {/* Windows 11 Digital Clock (Two lines) */}

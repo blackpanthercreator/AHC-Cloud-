@@ -114,7 +114,7 @@ const CATEGORY_META: Record<
 
 export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryComponentProps> = ({ currentUser }) => {
   // Strict Role Guard
-  const isAdmin = currentUser.role === 'admin' || currentUser.isReceptionistAndAdmin;
+  const isAdmin = currentUser.role === 'admin' || currentUser.isMasterAdmin === true;
 
   const [expenses, setExpenses] = useState<HospitalExpense[]>(() => store.getExpenses());
   const [searchQuery, setSearchQuery] = useState('');

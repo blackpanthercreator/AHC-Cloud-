@@ -373,8 +373,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               </div>
             </div>
 
-            {/* Portal Switcher for Multi-Role Staff */}
-            {isStaff && staffData && staffData.role === 'admin' && (
+            {/* Portal Switcher for Super Admin / Admin Only */}
+            {isStaff && staffData && (staffData.role === 'admin' || staffData.isMasterAdmin === true) && (
               <div>
                 <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider px-3 mb-1.5">
                   Administrative Portal Switcher

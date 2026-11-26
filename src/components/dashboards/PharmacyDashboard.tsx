@@ -4,6 +4,7 @@ import { store } from '../../services/store';
 import { AttendanceWidget } from '../common/AttendanceWidget';
 import { PrintModal } from '../common/PrintModal';
 import { AHCLogo } from '../common/AHCLogo';
+import { exportElementAsPdf } from '../../services/pdfGenerator';
 import {
   Pill,
   CheckCircle2,
@@ -148,18 +149,28 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
     }
   };
 
-  const handleSaveStockListAsPdf = () => {
+  const handleSaveStockListAsPdf = async () => {
     const elem = document.getElementById('pharmacy-stock-sheet-content');
-    const contentHtml = elem ? elem.innerHTML : `<p>Pharmacy Stock Sheet</p>`;
+    const title = `Official Pharmacy Stock Sheet (${new Date().toLocaleDateString()})`;
+    const contentHtml = elem ? elem.outerHTML : `<p>Pharmacy Stock Sheet</p>`;
 
     store.addSavedDocument({
-      title: `Official Pharmacy Stock Sheet (${new Date().toLocaleDateString()})`,
+      title,
       category: 'Pharmacy Stock',
       savedBy: currentUser.name,
       fileSize: '240 KB',
       summaryText: `Official medicine inventory stock sheet containing ${medicines.length} items.`,
       contentHtml,
     });
+
+    if (elem) {
+      try {
+        await exportElementAsPdf(elem, { filename: title });
+        store.addToast('PDF Downloaded', `${title}.pdf saved in official A4 format.`, 'success', 'Pharmacy PDF');
+      } catch (err) {
+        console.error('Pharmacy PDF export error:', err);
+      }
+    }
   };
 
   const handleAdjustQuantity = (id: string, delta: number) => {

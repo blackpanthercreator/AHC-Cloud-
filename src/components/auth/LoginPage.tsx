@@ -4,6 +4,7 @@ import { ThemeToggle } from '../common/ThemeToggle';
 import { store } from '../../services/store';
 import { Role, StaffUser, Patient } from '../../types';
 import { AdminAuthModal } from './AdminAuthModal';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import {
   Lock,
   User,
@@ -41,6 +42,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
         setIsAdminModalOpen(true);
       } else {
         setPortalType(initialRole);
+        setErrorMsg('');
       }
     }
   }, [initialRole]);
@@ -56,46 +58,83 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
     );
   };
 
+  const getPortalLabel = (role: Role): string => {
+    switch (role) {
+      case 'receptionist':
+        return 'Reception';
+      case 'doctor':
+        return 'Doctors';
+      case 'lab':
+        return 'Lab';
+      case 'pharmacy':
+        return 'Pharmacy';
+      case 'admin':
+        return 'Admin';
+      case 'patient':
+        return 'Patients';
+      default:
+        return String(role).toUpperCase();
+    }
+  };
+
   const handleStaffLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
     const staffMembers = store.getStaff();
-    const cleanUsername = username.trim().toLowerCase();
+    const cleanInput = username.trim().toLowerCase();
+    const cleanPassword = password.trim();
 
-    // Authenticate staff
+    // Authenticate staff against Staff Directory (by username, Staff ID, or full name)
     const match = staffMembers.find((s) => {
-      const unameMatch = s.username.toLowerCase() === cleanUsername || s.name.toLowerCase() === cleanUsername;
-      const passMatch = s.password === password;
+      const unameMatch =
+        s.username.trim().toLowerCase() === cleanInput ||
+        s.id.trim().toLowerCase() === cleanInput ||
+        s.name.trim().toLowerCase() === cleanInput;
+      const passMatch = s.password === password || s.password.trim() === cleanPassword;
       return unameMatch && passMatch;
     });
 
     if (!match) {
-      setErrorMsg('Invalid Staff ID / Username or Password. Please check credentials.');
+      setErrorMsg('Invalid Staff ID / Username or Password. Please check your Staff Directory credentials.');
       return;
     }
 
-    // Role check: Admin (like Awais) has universal access across all portals.
-    if (match.role !== 'admin') {
-      if (portalType === 'doctor' && match.role !== 'doctor') {
-        setErrorMsg(`Access Denied: ${match.name} is registered as ${match.role.toUpperCase()}, not a Doctor.`);
-        return;
-      }
-      if (portalType === 'lab' && match.role !== 'lab') {
-        setErrorMsg(`Access Denied: ${match.name} is not registered for Lab Pathology access.`);
-        return;
-      }
-      if (portalType === 'pharmacy' && match.role !== 'pharmacy') {
-        setErrorMsg(`Access Denied: ${match.name} is not registered for Pharmacy access.`);
-        return;
-      }
-      if ((portalType as string) === 'admin' && !match.isReceptionistAndAdmin) {
-        setErrorMsg(`Access Denied: ${match.name} does not have Super Admin credentials.`);
-        return;
-      }
+    const staffRole = (match.role || '').trim().toLowerCase() as Role;
+    const isAdmin = staffRole === 'admin' || match.isMasterAdmin === true;
+
+    // Strict Staff Directory Role-to-Portal Enforcement:
+    // Only Super Admin / Admin can access all portals.
+    // Every other staff member (doctor, receptionist, lab, pharmacy) can ONLY log in to their own assigned portal.
+    if (!isAdmin && staffRole !== portalType) {
+      const requiredPortal = getPortalLabel(staffRole);
+      const attemptedPortal = getPortalLabel(portalType);
+      store.logActivity({
+        category: 'auth',
+        title: 'Unauthorized Portal Login Blocked',
+        description: `${match.name} (${staffRole.toUpperCase()}) attempted to log in via the ${attemptedPortal} Portal.`,
+        actor: match.name,
+        status: 'warning',
+        metadata: { staffId: match.id, staffRole, attemptedPortal: portalType },
+      });
+      setErrorMsg(
+        `Access Denied: ${match.name} is registered as ${staffRole.toUpperCase()} in the Staff Directory and cannot log in to the ${attemptedPortal} Portal. Please switch to the ${requiredPortal} Portal tab.`
+      );
+      return;
     }
 
-    onLoginSuccess({ type: 'staff', data: match }, portalType);
+    const resolvedRole: Role = isAdmin ? portalType : staffRole;
+
+    store.logActivity({
+      category: 'auth',
+      title: 'Staff Signed In',
+      description: `${match.name} (${staffRole.toUpperCase()}) signed into the ${getPortalLabel(resolvedRole)} Portal.`,
+      actor: match.name,
+      status: 'success',
+      metadata: { staffId: match.id, role: staffRole, portal: resolvedRole },
+    });
+
+    onLoginSuccess({ type: 'staff', data: match }, resolvedRole);
   };
 
   const handlePatientLogin = (e: React.FormEvent) => {
@@ -103,18 +142,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
     setErrorMsg('');
 
     const patients = store.getPatients();
-    const cleanInput = username.trim();
+    const cleanInput = username.trim().toLowerCase();
+    const cleanPin = password.trim();
 
     const match = patients.find(
-      (p) => (p.id.toLowerCase() === cleanInput.toLowerCase() || p.phone === cleanInput) && p.pin === password
+      (p) =>
+        (p.id.trim().toLowerCase() === cleanInput ||
+          p.mrNumber?.trim().toLowerCase() === cleanInput ||
+          p.phone.trim() === username.trim()) &&
+        (p.pin === password || p.pin.trim() === cleanPin)
     );
 
     if (!match) {
-      setErrorMsg('Invalid Patient ID / Phone Number or Passcode PIN. Please contact Hospital Reception Desk.');
+      setErrorMsg('Invalid Patient ID / Phone Number or Passcode PIN. Staff accounts must sign in using their assigned Staff Portal tab.');
       return;
     }
 
-    onLoginSuccess({ type: 'patient', data: match });
+    onLoginSuccess({ type: 'patient', data: match }, 'patient');
   };
 
   return (
@@ -136,6 +180,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
             <Sparkles className="w-3.5 h-3.5 text-teal-300 animate-pulse" />
             <span>Ask Hospital AI</span>
           </button>
+          <PWAInstallButton variant="dark" />
           <ThemeToggle showLabel={true} />
           <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-teal-300 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1.5 rounded-full">
             <ShieldCheck className="w-4 h-4" /> 256-Bit Encrypted Healthcare Portal
@@ -320,6 +365,97 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
+
+          {/* Quick Demo Credentials for Fast Testing */}
+          <div className="mt-4 pt-3 border-t border-slate-700/50">
+            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+              <span className="font-bold flex items-center gap-1 text-slate-300">
+                <KeyRound className="w-3 h-3 text-teal-400" />
+                Quick Test Accounts ({portalType.toUpperCase()}):
+              </span>
+              <span className="text-[10px] text-teal-400">Click to autofill</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {portalType === 'doctor' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsername('dr.farrukh');
+                      setPassword('1991');
+                      setErrorMsg('');
+                    }}
+                    className="text-[11px] bg-slate-700/60 hover:bg-teal-900/60 border border-slate-600 hover:border-teal-500 text-teal-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                  >
+                    🩺 Dr. Farrukh (Pediatrics) • 1991
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsername('dr.umair');
+                      setPassword('4746');
+                      setErrorMsg('');
+                    }}
+                    className="text-[11px] bg-slate-700/60 hover:bg-teal-900/60 border border-slate-600 hover:border-teal-500 text-teal-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                  >
+                    🩺 Dr. Umair (ENT) • 4746
+                  </button>
+                </>
+              )}
+              {portalType === 'receptionist' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsername('gulab');
+                    setPassword('1313');
+                    setErrorMsg('');
+                  }}
+                  className="text-[11px] bg-slate-700/60 hover:bg-sky-900/60 border border-slate-600 hover:border-sky-500 text-sky-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                >
+                  🏢 Gulab Khan (Admin / Reception) • 1313
+                </button>
+              )}
+              {portalType === 'lab' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsername('lab.tech');
+                    setPassword('lab123');
+                    setErrorMsg('');
+                  }}
+                  className="text-[11px] bg-slate-700/60 hover:bg-purple-900/60 border border-slate-600 hover:border-purple-500 text-purple-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                >
+                  🧪 Tariq Mehmood (Lab) • lab123
+                </button>
+              )}
+              {portalType === 'pharmacy' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsername('pharmacy');
+                    setPassword('pharma123');
+                    setErrorMsg('');
+                  }}
+                  className="text-[11px] bg-slate-700/60 hover:bg-amber-900/60 border border-slate-600 hover:border-amber-500 text-amber-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                >
+                  💊 Saima Bano (Pharmacy) • pharma123
+                </button>
+              )}
+              {portalType === 'patient' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsername('PAT-1001');
+                    setPassword('1234');
+                    setErrorMsg('');
+                  }}
+                  className="text-[11px] bg-slate-700/60 hover:bg-rose-900/60 border border-slate-600 hover:border-rose-500 text-rose-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
+                >
+                  ❤️ Muhammad Ali • PIN: 1234
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Hospital Official Security Notice */}
           <div className="mt-6 pt-4 border-t border-slate-700/60 text-[11px] text-slate-400 text-center flex items-center justify-center gap-2">
