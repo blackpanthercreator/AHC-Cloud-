@@ -282,14 +282,17 @@ export default function App() {
     }
   };
 
-  const [selectedLoginRole, setSelectedLoginRole] = useState<Role | 'portal'>('receptionist');
-
   // Enforce strict role-based workspace switcher boundaries
   const handleRoleSwitch = (targetRole: Role) => {
     if (!currentUser) {
-      setSelectedLoginRole(targetRole);
       if (targetRole === 'admin') {
         setIsAdminModalOpen(true);
+      } else {
+        store.addToast(
+          'Sign In Required',
+          'Enter your ID, Phone Number, or Username and Password / PIN to automatically open your portal.',
+          'info'
+        );
       }
       return;
     }
@@ -388,10 +391,7 @@ export default function App() {
         {/* Windows 11 Liquid Glass Ambient Gradient & Floating Orbs */}
         <LiquidAmbientBackground />
 
-        <LoginPage
-          onLoginSuccess={handleLoginSuccess}
-          initialRole={selectedLoginRole}
-        />
+        <LoginPage onLoginSuccess={handleLoginSuccess} />
 
         {/* Windows 11 Liquid Glass Taskbar */}
         <Windows11Taskbar
@@ -452,6 +452,7 @@ export default function App() {
           />
         )}
 
+        <ToastContainer />
         <OfflineIndicator />
       </div>
     );

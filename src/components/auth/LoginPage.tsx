@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AHCLogo } from '../common/AHCLogo';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { store } from '../../services/store';
@@ -9,14 +9,8 @@ import {
   Lock,
   User,
   ShieldCheck,
-  Stethoscope,
-  Building,
-  FlaskConical,
-  Pill,
-  Heart,
   ArrowRight,
   AlertCircle,
-  KeyRound,
   Eye,
   EyeOff,
   Sparkles,
@@ -24,28 +18,15 @@ import {
 
 interface LoginPageProps {
   onLoginSuccess: (user: { type: 'staff' | 'patient'; data: StaffUser | Patient }, portalRole?: Role) => void;
-  initialRole?: Role | 'portal';
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRole = 'receptionist' }) => {
-  const [portalType, setPortalType] = useState<Role>(initialRole === 'portal' || initialRole === 'admin' ? 'receptionist' : initialRole);
+export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState('');
-
-  useEffect(() => {
-    if (initialRole && initialRole !== 'portal') {
-      if (initialRole === 'admin') {
-        setIsAdminModalOpen(true);
-      } else {
-        setPortalType(initialRole);
-        setErrorMsg('');
-      }
-    }
-  }, [initialRole]);
 
   const handleAskGemini = (promptText: string) => {
     window.dispatchEvent(
@@ -77,88 +58,104 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
     }
   };
 
-  const handleStaffLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-
-    const staffMembers = store.getStaff();
-    const cleanInput = username.trim().toLowerCase();
-    const cleanPassword = password.trim();
-
-    // Authenticate staff against Staff Directory (by username, Staff ID, or full name)
-    const match = staffMembers.find((s) => {
-      const unameMatch =
-        s.username.trim().toLowerCase() === cleanInput ||
-        s.id.trim().toLowerCase() === cleanInput ||
-        s.name.trim().toLowerCase() === cleanInput;
-      const passMatch = s.password === password || s.password.trim() === cleanPassword;
-      return unameMatch && passMatch;
-    });
-
-    if (!match) {
-      setErrorMsg('Invalid Staff ID / Username or Password. Please check your Staff Directory credentials.');
-      return;
-    }
-
-    const staffRole = (match.role || '').trim().toLowerCase() as Role;
-    const isAdmin = staffRole === 'admin' || match.isMasterAdmin === true;
-
-    // Strict Staff Directory Role-to-Portal Enforcement:
-    // Only Super Admin / Admin can access all portals.
-    // Every other staff member (doctor, receptionist, lab, pharmacy) can ONLY log in to their own assigned portal.
-    if (!isAdmin && staffRole !== portalType) {
-      const requiredPortal = getPortalLabel(staffRole);
-      const attemptedPortal = getPortalLabel(portalType);
-      store.logActivity({
-        category: 'auth',
-        title: 'Unauthorized Portal Login Blocked',
-        description: `${match.name} (${staffRole.toUpperCase()}) attempted to log in via the ${attemptedPortal} Portal.`,
-        actor: match.name,
-        status: 'warning',
-        metadata: { staffId: match.id, staffRole, attemptedPortal: portalType },
-      });
-      setErrorMsg(
-        `Access Denied: ${match.name} is registered as ${staffRole.toUpperCase()} in the Staff Directory and cannot log in to the ${attemptedPortal} Portal. Please switch to the ${requiredPortal} Portal tab.`
-      );
-      return;
-    }
-
-    const resolvedRole: Role = isAdmin ? portalType : staffRole;
-
-    store.logActivity({
-      category: 'auth',
-      title: 'Staff Signed In',
-      description: `${match.name} (${staffRole.toUpperCase()}) signed into the ${getPortalLabel(resolvedRole)} Portal.`,
-      actor: match.name,
-      status: 'success',
-      metadata: { staffId: match.id, role: staffRole, portal: resolvedRole },
-    });
-
-    onLoginSuccess({ type: 'staff', data: match }, resolvedRole);
+  const normalizePhone = (value?: string): string => {
+    if (!value) return '';
+    const digits = value.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0092') && digits.length === 14) return '0' + digits.slice(4);
+    if (digits.startsWith('92') && digits.length === 12) return '0' + digits.slice(2);
+    return digits;
   };
 
-  const handlePatientLogin = (e: React.FormEvent) => {
+  const handleUnifiedLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const patients = store.getPatients();
-    const cleanInput = username.trim().toLowerCase();
-    const cleanPin = password.trim();
+    const rawInput = username.trim();
+    const cleanInput = rawInput.toLowerCase();
+    const cleanPassword = password.trim();
+    const normInputPhone = normalizePhone(rawInput);
 
-    const match = patients.find(
-      (p) =>
-        (p.id.trim().toLowerCase() === cleanInput ||
-          p.mrNumber?.trim().toLowerCase() === cleanInput ||
-          p.phone.trim() === username.trim()) &&
-        (p.pin === password || p.pin.trim() === cleanPin)
-    );
-
-    if (!match) {
-      setErrorMsg('Invalid Patient ID / Phone Number or Passcode PIN. Staff accounts must sign in using their assigned Staff Portal tab.');
+    if (!cleanInput || !cleanPassword) {
+      setErrorMsg('Please enter your ID, Phone Number, or Username along with your Password / PIN.');
       return;
     }
 
-    onLoginSuccess({ type: 'patient', data: match }, 'patient');
+    const matchesIdentifier = (candidates: Array<string | undefined>, phoneVal?: string): boolean => {
+      for (const candidate of candidates) {
+        if (candidate && candidate.trim().toLowerCase() === cleanInput) {
+          return true;
+        }
+      }
+      if (phoneVal) {
+        if (phoneVal.trim().toLowerCase() === cleanInput) return true;
+        const normRecordPhone = normalizePhone(phoneVal);
+        if (normInputPhone.length >= 7 && normRecordPhone === normInputPhone) return true;
+      }
+      return false;
+    };
+
+    // 1. Check Staff Directory (ID, username, phone, email, or name + password)
+    const staffMembers = store.getStaff();
+    const staffMatch =
+      staffMembers.find((s) => {
+        const passMatch = s.password === password || s.password.trim() === cleanPassword;
+        if (!passMatch) return false;
+        return matchesIdentifier([s.username, s.id, s.email], s.phone);
+      }) ||
+      staffMembers.find((s) => {
+        const passMatch = s.password === password || s.password.trim() === cleanPassword;
+        if (!passMatch) return false;
+        return s.name.trim().toLowerCase() === cleanInput;
+      });
+
+    if (staffMatch) {
+      const staffRole = (staffMatch.role || '').trim().toLowerCase() as Role;
+      const isAdmin = staffRole === 'admin' || staffMatch.isMasterAdmin === true;
+      const resolvedRole: Role = isAdmin ? 'admin' : staffRole;
+
+      store.logActivity({
+        category: 'auth',
+        title: 'Staff Signed In',
+        description: `${staffMatch.name} (${staffRole.toUpperCase()}) automatically routed to the ${getPortalLabel(resolvedRole)} Portal.`,
+        actor: staffMatch.name,
+        status: 'success',
+        metadata: { staffId: staffMatch.id, role: staffRole, portal: resolvedRole },
+      });
+
+      onLoginSuccess({ type: 'staff', data: staffMatch }, resolvedRole);
+      return;
+    }
+
+    // 2. Check Patient Directory (Patient ID, MR Number, phone, or name + passcode PIN)
+    const patients = store.getPatients();
+    const patientMatch =
+      patients.find((p) => {
+        const pinMatch = p.pin === password || p.pin.trim() === cleanPassword;
+        if (!pinMatch) return false;
+        return matchesIdentifier([p.id, p.mrNumber], p.phone);
+      }) ||
+      patients.find((p) => {
+        const pinMatch = p.pin === password || p.pin.trim() === cleanPassword;
+        if (!pinMatch) return false;
+        return p.name.trim().toLowerCase() === cleanInput;
+      });
+
+    if (patientMatch) {
+      store.logActivity({
+        category: 'auth',
+        title: 'Patient Signed In',
+        description: `Patient ${patientMatch.name} (${patientMatch.id}) signed into the Patient Portal.`,
+        actor: patientMatch.name,
+        status: 'success',
+        metadata: { patientId: patientMatch.id, portal: 'patient' },
+      });
+
+      onLoginSuccess({ type: 'patient', data: patientMatch }, 'patient');
+      return;
+    }
+
+    setErrorMsg('Invalid ID, Phone Number / Username, or Password / PIN. Please verify your record in the Staff or Patient Directory.');
   };
 
   return (
@@ -190,89 +187,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
 
       {/* Main Login Card */}
       <main className="max-w-xl w-full mx-auto px-4 py-8 relative z-10 my-auto">
-        {/* Dedicated Portal Selector Tabs */}
-        <div className="bg-slate-800/90 border border-slate-700/80 p-1.5 rounded-2xl mb-6 shadow-xl grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => {
-              setPortalType('receptionist');
-              setErrorMsg('');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              portalType === 'receptionist'
-                ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            <Building className="w-4 h-4" />
-            <span>Reception</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPortalType('doctor');
-              setErrorMsg('');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              portalType === 'doctor'
-                ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            <Stethoscope className="w-4 h-4" />
-            <span>Doctors</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPortalType('lab');
-              setErrorMsg('');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              portalType === 'lab'
-                ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            <FlaskConical className="w-4 h-4" />
-            <span>Lab</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPortalType('pharmacy');
-              setErrorMsg('');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              portalType === 'pharmacy'
-                ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            <Pill className="w-4 h-4" />
-            <span>Pharmacy</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPortalType('patient');
-              setErrorMsg('');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 col-span-2 sm:col-span-1 ${
-              portalType === 'patient'
-                ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-          >
-            <Heart className="w-4 h-4" />
-            <span>Patients</span>
-          </button>
-        </div>
-
         {/* Portal Login Form Container */}
         <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
           <div className="text-center mb-6">
@@ -280,22 +194,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
               <AHCLogo size="lg" className="bg-white/95 rounded-2xl px-4 py-2 shadow-lg shadow-black/25 border border-slate-200" showText={true} />
             </div>
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2">
-              {portalType === 'patient'
-                ? 'Patient Access Portal'
-                : `${portalType.toUpperCase()} STAFF PORTAL`}
+              AHC Cloud Unified Portal Login
             </span>
             <h2 className="text-2xl font-black text-white">
-              {portalType === 'receptionist' && 'Receptionist & Token Desk'}
-              {portalType === 'doctor' && 'Doctor Consultation Workspace'}
-              {portalType === 'lab' && 'Pathology Lab Diagnostics'}
-              {portalType === 'pharmacy' && 'Pharmacy Dispensing Desk'}
-              {portalType === 'admin' && 'Super Admin Management'}
-              {portalType === 'patient' && 'Patient Medical Records Portal'}
+              Sign In to Your Portal
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              {portalType === 'patient'
-                ? 'Enter your Patient ID or Mobile Phone number and assigned Password PIN'
-                : 'Sign in with your authorized hospital staff credentials'}
+              Enter your ID, Phone Number, or Username and Password / PIN — the system will automatically open your assigned portal.
             </p>
           </div>
 
@@ -306,22 +211,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
             </div>
           )}
 
-          {/* Standard Login Form */}
-          <form onSubmit={portalType === 'patient' ? handlePatientLogin : handleStaffLogin} className="space-y-4">
+          {/* Unified Login Form */}
+          <form onSubmit={handleUnifiedLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  {portalType === 'patient' ? 'Patient ID / Phone Number' : 'Staff Username / ID'}
+                  ID, Phone Number, or Username
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder={
-                      portalType === 'patient'
-                        ? 'Enter Patient ID or Mobile Number'
-                        : 'Enter Staff Username or ID'
-                    }
+                    autoFocus
+                    placeholder="Enter ID, Phone Number, or Username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -331,14 +233,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
 
               <div>
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  {portalType === 'patient' ? 'Password / Passcode PIN' : 'Password'}
+                  Password / Passcode PIN
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    placeholder={portalType === 'patient' ? 'Enter Password / PIN' : 'Enter Staff Password'}
+                    placeholder="Enter Password or Patient PIN"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-10 pr-10 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono"
@@ -355,107 +257,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, initialRol
 
               <button
                 type="submit"
-                className={`w-full py-3.5 rounded-xl font-extrabold text-xs tracking-wider uppercase transition-all shadow-lg flex items-center justify-center gap-2 ${
-                  portalType === 'patient'
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30'
-                    : 'bg-teal-600 hover:bg-teal-500 text-white shadow-teal-600/30'
-                }`}
+                className="w-full py-3.5 rounded-xl font-extrabold text-xs tracking-wider uppercase transition-all shadow-lg flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-500 text-white shadow-teal-600/30 cursor-pointer"
               >
-                <span>Access Portal</span>
+                <span>Access My Portal</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
-
-          {/* Quick Demo Credentials for Fast Testing */}
-          <div className="mt-4 pt-3 border-t border-slate-700/50">
-            <div className="flex items-center justify-between text-[11px] text-slate-400 mb-2">
-              <span className="font-bold flex items-center gap-1 text-slate-300">
-                <KeyRound className="w-3 h-3 text-teal-400" />
-                Quick Test Accounts ({portalType.toUpperCase()}):
-              </span>
-              <span className="text-[10px] text-teal-400">Click to autofill</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {portalType === 'doctor' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsername('dr.farrukh');
-                      setPassword('1991');
-                      setErrorMsg('');
-                    }}
-                    className="text-[11px] bg-slate-700/60 hover:bg-teal-900/60 border border-slate-600 hover:border-teal-500 text-teal-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                  >
-                    🩺 Dr. Farrukh (Pediatrics) • 1991
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsername('dr.umair');
-                      setPassword('4746');
-                      setErrorMsg('');
-                    }}
-                    className="text-[11px] bg-slate-700/60 hover:bg-teal-900/60 border border-slate-600 hover:border-teal-500 text-teal-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                  >
-                    🩺 Dr. Umair (ENT) • 4746
-                  </button>
-                </>
-              )}
-              {portalType === 'receptionist' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('gulab');
-                    setPassword('1313');
-                    setErrorMsg('');
-                  }}
-                  className="text-[11px] bg-slate-700/60 hover:bg-sky-900/60 border border-slate-600 hover:border-sky-500 text-sky-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                >
-                  🏢 Gulab Khan (Admin / Reception) • 1313
-                </button>
-              )}
-              {portalType === 'lab' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('lab.tech');
-                    setPassword('lab123');
-                    setErrorMsg('');
-                  }}
-                  className="text-[11px] bg-slate-700/60 hover:bg-purple-900/60 border border-slate-600 hover:border-purple-500 text-purple-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                >
-                  🧪 Tariq Mehmood (Lab) • lab123
-                </button>
-              )}
-              {portalType === 'pharmacy' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('pharmacy');
-                    setPassword('pharma123');
-                    setErrorMsg('');
-                  }}
-                  className="text-[11px] bg-slate-700/60 hover:bg-amber-900/60 border border-slate-600 hover:border-amber-500 text-amber-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                >
-                  💊 Saima Bano (Pharmacy) • pharma123
-                </button>
-              )}
-              {portalType === 'patient' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsername('PAT-1001');
-                    setPassword('1234');
-                    setErrorMsg('');
-                  }}
-                  className="text-[11px] bg-slate-700/60 hover:bg-rose-900/60 border border-slate-600 hover:border-rose-500 text-rose-300 px-2.5 py-1 rounded-lg transition-all font-medium cursor-pointer"
-                >
-                  ❤️ Muhammad Ali • PIN: 1234
-                </button>
-              )}
-            </div>
-          </div>
 
           {/* Hospital Official Security Notice */}
           <div className="mt-6 pt-4 border-t border-slate-700/60 text-[11px] text-slate-400 text-center flex items-center justify-center gap-2">
