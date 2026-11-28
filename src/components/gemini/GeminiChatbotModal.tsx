@@ -50,7 +50,7 @@ export function GeminiChatbotModal({
   onInsertText,
 }: GeminiChatbotModalProps) {
   const [selectedRole, setSelectedRole] = useState<AssistantRole>(initialRole);
-  const [selectedModel, setSelectedModel] = useState<GeminiModel>('gemini-3.8-flash');
+  const [selectedModel, setSelectedModel] = useState<GeminiModel>('gemini-4-hydrogen');
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     const saved = localStorage.getItem('ahc_gemini_chat_history');
     if (saved) {
@@ -95,6 +95,7 @@ export function GeminiChatbotModal({
 
   useEffect(() => {
     if (isOpen) {
+      setErrorMessage(null);
       scrollToBottom();
       setTimeout(() => textareaRef.current?.focus(), 100);
     }
@@ -268,8 +269,8 @@ export function GeminiChatbotModal({
                     ? 'AHC Cloud Hospital Information & Help Desk'
                     : 'AHC Cloud Gemini Medical AI'}
                 </h3>
-                <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30">
-                  Gemini 3.8 Flash
+                <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30 hidden sm:inline-block">
+                  Gemini 4 Hydrogen
                 </span>
               </div>
               <p className="text-xs text-teal-100/80 font-medium">
@@ -286,17 +287,14 @@ export function GeminiChatbotModal({
               <select
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value as GeminiModel)}
-                className="bg-teal-900/60 hover:bg-teal-900 text-teal-100 border border-teal-500/40 rounded-xl px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-white cursor-pointer transition-colors"
+                className="bg-teal-900/60 hover:bg-teal-900 text-teal-100 border border-teal-500/40 rounded-xl px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-white cursor-pointer transition-colors max-w-[140px] sm:max-w-none"
                 title="Select Gemini Model"
               >
-                <option value="gemini-3.8-flash" className="bg-slate-800 text-white">
-                  gemini-3.8-flash (General Tasks - Default)
+                <option value="gemini-4-hydrogen" className="bg-slate-800 text-white">
+                  gemini-4-hydrogen (General & Clinical - Default)
                 </option>
                 <option value="gemini-3.1-flash-lite" className="bg-slate-800 text-white">
-                  gemini-3.1-flash-lite (Fast Tasks)
-                </option>
-                <option value="gemini-4-argon" className="bg-slate-800 text-white">
-                  gemini-4-argon (Complex Tasks)
+                  gemini-3.1-flash-lite (Fast Lite)
                 </option>
               </select>
             </div>
@@ -547,20 +545,36 @@ export function GeminiChatbotModal({
 
         {/* Error Alert Banner */}
         {(errorMessage || micError) && (
-          <div className="bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200 dark:border-rose-800 px-4 py-2 flex items-center justify-between text-xs text-rose-700 dark:text-rose-300">
-            <div className="flex items-center gap-2">
+          <div className="bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200 dark:border-rose-800 px-4 py-2 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <div className="flex items-center gap-2 min-w-0">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{errorMessage || micError}</span>
+              <span className="truncate sm:whitespace-normal">{errorMessage || micError}</span>
             </div>
-            <button
-              onClick={() => {
-                setErrorMessage(null);
-                resetAudio();
-              }}
-              className="text-rose-700 hover:text-rose-900 font-bold text-[11px]"
-            >
-              Dismiss
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {errorMessage && messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastUserMsg = messages[messages.length - 1];
+                    setMessages((prev) => prev.slice(0, -1));
+                    handleSendMessage(lastUserMsg.content);
+                  }}
+                  className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Retry</span>
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setErrorMessage(null);
+                  resetAudio();
+                }}
+                className="text-rose-700 hover:text-rose-900 font-bold text-[11px] cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 

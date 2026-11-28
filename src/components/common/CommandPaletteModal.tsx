@@ -273,7 +273,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       <span className="text-xs font-bold block flex items-center gap-1.5">
                         Open Gemini Clinical AI Assistant
                         <span className="text-[9px] bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 px-1.5 py-0.2 rounded font-mono">
-                          gemini-3.8-flash
+                          gemini-4-hydrogen
                         </span>
                       </span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400">

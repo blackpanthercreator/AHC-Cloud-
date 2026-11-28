@@ -449,15 +449,76 @@ const ai = new GoogleGenAI({
 // Helper for delay
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Normalize requested model names to active supported models
+function resolveChatModel(requested?: string): string {
+  if (requested === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
+  return 'gemini-4-hydrogen';
+}
+
+// Sanitize multi-turn messages so contents always start with 'user' and alternate roles cleanly
+function buildSanitizedContents(messages: Array<{ role: string; content: string }>) {
+  const sanitized: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+
+  for (const m of messages) {
+    const text = typeof m?.content === 'string' ? m.content.trim() : '';
+    if (!text) continue;
+    const role: 'user' | 'model' = m.role === 'model' || m.role === 'assistant' ? 'model' : 'user';
+
+    if (sanitized.length === 0 && role === 'model') {
+      continue;
+    }
+
+    const last = sanitized[sanitized.length - 1];
+    if (last && last.role === role) {
+      last.parts[0].text = `${last.parts[0].text}\n\n${text}`;
+    } else {
+      sanitized.push({ role, parts: [{ text }] });
+    }
+  }
+
+  return sanitized;
+}
+
+// Extract readable error details from SDK exceptions
+function parseGeminiError(err: any): { status: number; message: string } {
+  const rawMessage = typeof err?.message === 'string' ? err.message : String(err || 'Gemini API error');
+  let status = Number(err?.status || err?.code || 500);
+  let message = rawMessage;
+
+  try {
+    const parsed = JSON.parse(rawMessage);
+    if (parsed?.error) {
+      status = Number(parsed.error.code || status);
+      message = parsed.error.message || message;
+    }
+  } catch {
+    // Not JSON; keep rawMessage
+  }
+
+  if (status === 404 || rawMessage.includes('NOT_FOUND')) {
+    return { status: 404, message: `Requested AI model was not found: ${message}` };
+  }
+  if (status === 403 || rawMessage.includes('PERMISSION_DENIED')) {
+    return { status: 403, message: 'Gemini API key permission denied. Please verify your API key in Settings > Secrets.' };
+  }
+  if (status === 429 || rawMessage.includes('RESOURCE_EXHAUSTED')) {
+    return { status: 429, message: 'AI service quota limit reached temporarily. Please wait a moment and try again.' };
+  }
+  if (status === 503 || rawMessage.includes('UNAVAILABLE')) {
+    return { status: 503, message: 'AI model is experiencing temporary high demand. Please retry in a few seconds.' };
+  }
+
+  return { status: status >= 400 && status < 600 ? status : 500, message };
+}
+
 // Health check endpoint
 app.get('/api/gemini/health', (_req, res) => {
   res.json({
     status: 'ok',
     hasKey: !!apiKey,
     models: {
-      defaultChat: 'gemini-3.8-flash',
+      defaultChat: 'gemini-4-hydrogen',
       fastChat: 'gemini-3.1-flash-lite',
-      complexChat: 'gemini-4-argon',
       transcribe: 'gemini-3.5-transcribe',
     },
   });
@@ -478,65 +539,71 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
       });
     }
 
-    const preferredModel = model || 'gemini-3.8-flash';
+    const contents = buildSanitizedContents(messages);
+    if (contents.length === 0) {
+      return res.status(400).json({ error: 'Please enter a valid message to send to the AI assistant.' });
+    }
 
-    const contents = messages.map((m: { role: string; content: string }) => ({
-      role: m.role === 'model' || m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    }));
+    const preferredModel = resolveChatModel(model);
+    const fallbackChain =
+      preferredModel === 'gemini-4-hydrogen'
+        ? ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen']
+        : ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
 
-    const config: any = {};
-    if (systemInstruction) {
-      config.systemInstruction = systemInstruction;
+    const config: Record<string, any> = {};
+    if (typeof systemInstruction === 'string' && systemInstruction.trim()) {
+      config.systemInstruction = systemInstruction.trim();
     }
 
     let replyText = '';
     let actualModel = preferredModel;
     let switched = false;
+    let lastErr: any = null;
 
-    try {
-      const response = await ai.models.generateContent({
-        model: preferredModel,
-        contents,
-        config,
-      });
-      replyText = response.text || '';
-    } catch (primaryErr: any) {
-      console.warn(`[Gemini API] Primary call with ${preferredModel} failed:`, primaryErr?.message || primaryErr);
+    for (let i = 0; i < fallbackChain.length; i++) {
+      const candidateModel = fallbackChain[i];
+      if (i > 0) {
+        await delay(500 * i);
+      }
 
-      const isUnavailable =
-        primaryErr?.status === 503 ||
-        (typeof primaryErr?.message === 'string' && primaryErr.message.includes('503'));
-
-      if (isUnavailable && preferredModel !== 'gemini-3.1-flash-lite') {
-        console.log('[Gemini API] Retrying with fast model: gemini-3.1-flash-lite');
-        await delay(500);
-        try {
-          const fallbackRes = await ai.models.generateContent({
-            model: 'gemini-3.1-flash-lite',
-            contents,
-            config,
-          });
-          replyText = fallbackRes.text || '';
-          actualModel = 'gemini-3.1-flash-lite';
-          switched = true;
-        } catch (fallbackErr: any) {
-          throw new Error(fallbackErr?.message || 'Gemini service temporarily unavailable. Please retry.');
+      try {
+        const response = await ai.models.generateContent({
+          model: candidateModel,
+          contents,
+          config,
+        });
+        replyText = (response.text || '').trim();
+        actualModel = candidateModel;
+        switched = candidateModel !== preferredModel;
+        if (replyText) {
+          break;
         }
-      } else {
-        throw primaryErr;
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`[Gemini API] Attempt ${i + 1} with ${candidateModel} failed:`, err?.message || err);
+        const parsed = parseGeminiError(err);
+        // Do not retry non-recoverable auth/bad-request errors
+        if (parsed.status === 400 || parsed.status === 401 || parsed.status === 403) {
+          break;
+        }
       }
     }
 
+    if (!replyText && lastErr) {
+      const parsed = parseGeminiError(lastErr);
+      return res.status(parsed.status).json({ error: parsed.message });
+    }
+
     return res.json({
-      reply: replyText,
+      reply: replyText || 'I am sorry, I could not generate a response right now. Please try rephrasing your question.',
       model: actualModel,
       switched,
     });
   } catch (error: any) {
     console.error('[Gemini Chat Error]:', error);
-    return res.status(500).json({
-      error: error?.message || 'Failed to generate response from Gemini AI.',
+    const parsed = parseGeminiError(error);
+    return res.status(parsed.status).json({
+      error: parsed.message || 'Failed to generate response from Gemini AI.',
     });
   }
 });
@@ -603,9 +670,9 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
     } catch (primaryErr: any) {
       console.warn('[Gemini Transcribe primary model failed, attempting fallback]:', primaryErr?.message);
       try {
-        usedModel = 'gemini-3.8-flash';
+        usedModel = 'gemini-4-hydrogen';
         const fallbackResponse = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-4-hydrogen',
           contents: {
             parts: [audioPart, { text: instructionPrompt }],
           },
@@ -623,8 +690,9 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
     });
   } catch (error: any) {
     console.error('[Gemini Transcribe Error]:', error);
-    return res.status(500).json({
-      error: error?.message || 'Failed to transcribe audio with Gemini 3.5.',
+    const parsed = parseGeminiError(error);
+    return res.status(parsed.status).json({
+      error: parsed.message || 'Failed to transcribe audio with Gemini 3.5.',
     });
   }
 });
