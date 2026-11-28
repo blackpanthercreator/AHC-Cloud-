@@ -165,17 +165,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       <div className="absolute bottom-0 -right-20 w-96 h-96 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header Bar */}
-      <header className="p-6 max-w-7xl mx-auto w-full flex items-center justify-between relative z-10">
-        <AHCLogo size="md" className="bg-white/95 rounded-xl px-3 py-1 shadow-md border border-slate-200 backdrop-blur-xs" showText={true} />
-        <div className="flex items-center gap-2 sm:gap-3">
+      <header className="px-3 sm:px-6 py-3 sm:py-5 max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2 relative z-10">
+        <AHCLogo size="md" className="bg-white/95 rounded-xl px-2.5 sm:px-3 py-1 shadow-md border border-slate-200 backdrop-blur-xs" showText={true} />
+        <div className="flex items-center gap-1.5 sm:gap-3">
           <button
             type="button"
             onClick={() => handleAskGemini('')}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 text-teal-300 border border-teal-500/40 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs hover:scale-105 cursor-pointer"
+            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 text-teal-300 border border-teal-500/40 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs hover:scale-105 cursor-pointer whitespace-nowrap"
             title="Ask questions about hospital timings, doctors, and services"
           >
-            <Sparkles className="w-3.5 h-3.5 text-teal-300 animate-pulse" />
-            <span>Ask Hospital AI</span>
+            <Sparkles className="w-3.5 h-3.5 text-teal-300 animate-pulse shrink-0" />
+            <span className="hidden sm:inline">Ask Hospital AI</span>
+            <span className="sm:hidden">Ask AI</span>
           </button>
           <PWAInstallButton variant="dark" />
           <ThemeToggle showLabel={true} />
@@ -186,17 +187,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       </header>
 
       {/* Main Login Card */}
-      <main className="max-w-xl w-full mx-auto px-4 py-8 relative z-10 my-auto">
+      <main className="max-w-xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-8 relative z-10 my-auto">
         {/* Portal Login Form Container */}
-        <div className="bg-slate-800/90 border border-slate-700 rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
-          <div className="text-center mb-6">
-            <div className="flex justify-center mb-4">
+        <div className="bg-slate-800/90 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
+          <div className="text-center mb-5 sm:mb-6">
+            <div className="flex justify-center mb-3 sm:mb-4">
               <AHCLogo size="lg" className="bg-white/95 rounded-2xl px-4 py-2 shadow-lg shadow-black/25 border border-slate-200" showText={true} />
             </div>
             <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2">
               AHC Cloud Unified Portal Login
             </span>
-            <h2 className="text-2xl font-black text-white">
+            <h2 className="text-xl sm:text-2xl font-black text-white">
               Sign In to Your Portal
             </h2>
             <p className="text-xs text-slate-400 mt-1">
@@ -272,15 +273,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         </div>
 
         {/* Customer Hospital Questions & Information Section (Gemini AI Powered) */}
-        <div className="mt-6 bg-slate-800/85 border border-teal-500/30 rounded-3xl p-5 shadow-2xl backdrop-blur-md">
+        <div className="mt-5 sm:mt-6 bg-slate-800/85 border border-teal-500/30 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-md">
           <div className="flex items-start justify-between gap-3 mb-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-300 shrink-0 shadow-inner">
                 <Sparkles className="w-4 h-4 text-teal-300 animate-pulse" />
               </div>
               <div>
-                <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
-                  Customer Hospital Information Desk
+                <h3 className="font-extrabold text-sm text-white flex flex-wrap items-center gap-2">
+                  <span>Customer Hospital Information Desk</span>
                   <span className="text-[10px] bg-gradient-to-r from-teal-500/30 to-emerald-500/30 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/40 font-mono font-bold">
                     Gemini AI
                   </span>
@@ -333,10 +334,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           </div>
 
           {/* Direct Custom Query Input */}
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
-              placeholder="Ask anything (e.g. Do you have an ENT specialist? What are your lab timings?)..."
+              placeholder="Ask anything (e.g. ENT timings, lab fees)..."
               value={customerQuery}
               onChange={(e) => setCustomerQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -356,7 +357,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   handleAskGemini('Can you give me an overview of AHC Cloud Medical & Healthcare Complex services and doctors?');
                 }
               }}
-              className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-teal-600/20 flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-teal-600/20 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 w-full sm:w-auto"
             >
               <span>Ask AI</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -366,8 +367,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       </main>
 
       {/* Footer */}
-      <footer className="p-6 text-xs text-slate-500 relative z-10 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="px-4 sm:px-6 pt-5 pb-24 sm:pb-20 text-xs text-slate-500 relative z-10 border-t border-slate-800">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p>© 2026 AHC Cloud Medical & Healthcare Complex. All Rights Reserved.</p>
           <div className="flex items-center gap-3">
             <button

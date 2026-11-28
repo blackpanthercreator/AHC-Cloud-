@@ -1273,8 +1273,8 @@ export const AttendanceReportComponent: React.FC<AttendanceReportComponentProps>
 
       {/* MODAL 1: Save / Record Staff Attendance Form */}
       {showSaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 space-y-5 animate-scaleUp">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-lg w-full shadow-2xl border border-slate-200 space-y-5 max-h-[92vh] overflow-y-auto my-auto animate-scaleUp">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
                 <h3 className="font-black text-slate-900 text-base">
@@ -1466,8 +1466,8 @@ export const AttendanceReportComponent: React.FC<AttendanceReportComponentProps>
 
       {/* MODAL 2: Quick Bulk Mark Modal */}
       {showBulkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto my-auto animate-scaleUp">
             <div className="flex justify-between items-center border-b pb-3">
               <div>
                 <h3 className="font-black text-slate-900 text-base">Quick Bulk Mark Attendance</h3>

@@ -1061,7 +1061,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase text-[10px] mb-1">
                     Expense Category *
@@ -1096,7 +1096,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase text-[10px] mb-1">
                     Expense Date *
@@ -1127,7 +1127,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase text-[10px] mb-1">
                     Paid To / Vendor Name *
@@ -1193,10 +1193,10 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
       {isPrintModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto print:p-0 print:bg-white print-modal-backdrop">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl max-h-[96vh] flex flex-col print:border-none print:shadow-none print:max-h-none print:rounded-none print-modal-box">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between no-print bg-slate-50 dark:bg-slate-850">
+            <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 no-print bg-slate-50 dark:bg-slate-850">
               <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-teal-600" />
-                <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                <FileText className="w-5 h-5 text-teal-600 shrink-0" />
+                <h3 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white">
                   Hospital Real-Time Financial Statement (A4 Preview)
                 </h3>
               </div>
@@ -1204,7 +1204,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow cursor-pointer"
+                  className="px-3.5 sm:px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print A4 Hard Copy</span>
@@ -1212,17 +1212,17 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 <button
                   type="button"
                   onClick={() => setIsPrintModalOpen(false)}
-                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-xl"
+                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-xl cursor-pointer"
                 >
                   &times;
                 </button>
               </div>
             </div>
 
-            <div className="p-8 overflow-y-auto print:p-0 print:overflow-visible printable-medical-record">
-              <div className="print-a4-sheet max-w-[210mm] mx-auto bg-white text-black p-6 space-y-5 border border-slate-200 print:border-none">
+            <div className="p-3 sm:p-8 overflow-auto flex justify-start md:justify-center print:p-0 print:overflow-visible printable-medical-record">
+              <div className="print-a4-sheet min-w-[680px] sm:min-w-0 w-full max-w-[210mm] mx-auto bg-white text-black p-6 space-y-5 border border-slate-200 print:border-none">
                 {/* Official Header */}
-                <div className="border-b-2 border-black pb-3 flex items-center justify-between">
+                <div className="border-b-2 border-black pb-3 flex items-center justify-between gap-4">
                   <AHCLogo size="md" showText={true} />
                   <div className="text-right">
                     <span className="text-xs font-black uppercase tracking-wider bg-black text-white px-2 py-0.5 rounded">
@@ -1242,7 +1242,7 @@ export const HospitalFinancialsComponent: React.FC<HospitalFinancialsComponentPr
                 </div>
 
                 {/* Key Metrics */}
-                <div className="grid grid-cols-4 gap-3 text-center border-2 border-black p-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center border-2 border-black p-3 text-xs">
                   <div>
                     <span className="text-[9px] uppercase font-bold text-slate-600 block">Today's Collections</span>
                     <strong className="text-sm font-mono text-black">Rs. {financials.todayEarnings.toLocaleString()}</strong>

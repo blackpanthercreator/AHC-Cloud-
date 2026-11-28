@@ -340,9 +340,9 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       {isStartOpen && (
         <div
           ref={startMenuRef}
-          className="fixed bottom-16 left-1/2 -translate-x-1/2 w-[92vw] max-w-[560px] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none"
+          className="fixed bottom-20 md:bottom-16 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] sm:w-[92vw] max-w-[560px] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none no-print"
         >
-          <div className="win11-acrylic rounded-3xl p-5 border border-white/60 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)] flex flex-col gap-4 max-h-[82vh] overflow-y-auto">
+          <div className="win11-acrylic rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-white/60 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)] flex flex-col gap-4 max-h-[75vh] sm:max-h-[82vh] overflow-y-auto">
             {/* Search Input Bar */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -482,7 +482,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
             </div>
 
             {/* Start Menu Footer: User Profile, Theme Selector & Power Button */}
-            <div className="border-t border-slate-200/80 dark:border-slate-800/80 pt-3 flex items-center justify-between gap-3">
+            <div className="border-t border-slate-200/80 dark:border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden shadow-xs">
                   {currentUser ? (
@@ -586,9 +586,9 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       {isCalendarOpen && (
         <div
           ref={calendarRef}
-          className="fixed bottom-16 right-4 sm:right-10 w-[90vw] max-w-[320px] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none"
+          className="fixed bottom-20 md:bottom-16 right-2 sm:right-10 w-[calc(100vw-16px)] sm:w-[90vw] max-w-[320px] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 select-none no-print"
         >
-          <div className="win11-acrylic rounded-3xl p-4 border border-white/60 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)] flex flex-col gap-3">
+          <div className="win11-acrylic rounded-2xl sm:rounded-3xl p-4 border border-white/60 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)] flex flex-col gap-3">
             <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800/60 pb-2.5">
               <div>
                 <span className="text-xl font-black font-mono text-slate-900 dark:text-slate-100 block">
@@ -639,9 +639,93 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* Floating Centered Windows 11 Liquid Acrylic Taskbar          */}
+      {/* Mobile Device-Adaptive Thumb-Zone Bottom Bar (< md)          */}
       {/* ------------------------------------------------------------- */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 select-none">
+      <nav
+        aria-label="Mobile Quick Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 win11-acrylic border-x-0 border-b-0 rounded-t-2xl px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_rgba(0,0,0,0.14)] select-none no-print"
+      >
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setIsStartOpen((prev) => !prev);
+              setIsCalendarOpen(false);
+            }}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+              isStartOpen
+                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                : 'text-slate-600 dark:text-slate-300 active:bg-slate-200/60'
+            }`}
+          >
+            <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5">
+              <span className="bg-sky-500 rounded-2xs" />
+              <span className="bg-teal-400 rounded-2xs" />
+              <span className="bg-indigo-500 rounded-2xs" />
+              <span className="bg-emerald-400 rounded-2xs" />
+            </div>
+            <span>Apps</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 active:bg-slate-200/60 transition-all cursor-pointer"
+          >
+            <Search className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            <span>Search</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('ahc_open_queue_tab'))}
+            className="relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 active:bg-slate-200/60 transition-all cursor-pointer"
+          >
+            <Clock className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            {waitingQueueCount > 0 && (
+              <span className="absolute top-1 right-3 min-w-[16px] h-4 px-1 bg-teal-600 text-white rounded-full text-[9px] font-black flex items-center justify-center">
+                {waitingQueueCount}
+              </span>
+            )}
+            <span>Queue</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenGeminiChat('hospital_info')}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 active:bg-slate-200/60 transition-all cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>AI Help</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsCalendarOpen((prev) => !prev);
+              setIsStartOpen(false);
+            }}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+              isCalendarOpen
+                ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                : 'text-slate-600 dark:text-slate-300 active:bg-slate-200/60'
+            }`}
+          >
+            <span className="font-mono text-[10px] font-black leading-tight text-slate-800 dark:text-slate-100">
+              {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="flex items-center gap-0.5 text-[9px]">
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              Status
+            </span>
+          </button>
+        </div>
+      </nav>
+
+      {/* ------------------------------------------------------------- */}
+      {/* Floating Centered Windows 11 Liquid Acrylic Taskbar (Laptop) */}
+      {/* ------------------------------------------------------------- */}
+      <div className="hidden md:block fixed bottom-3 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 select-none no-print">
         {isMinimized ? (
           /* Minimized Compact Glass Pill */
           <button

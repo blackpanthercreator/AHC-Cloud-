@@ -373,7 +373,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ type, data, patientData,
         )}
 
         {/* Printable Paper Document Canvas */}
-        <div id="printable-letterhead-content" className={`p-4 sm:p-8 overflow-y-auto bg-slate-800/50 flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible ${printColorMode === 'monochrome' ? 'print-monochrome-mode' : ''}`}>
+        <div id="printable-letterhead-content" className={`p-3 sm:p-8 overflow-auto bg-slate-800/50 flex justify-start md:justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible ${printColorMode === 'monochrome' ? 'print-monochrome-mode' : ''}`}>
           {type === 'token' && (
             <TokenSlipPrintout token={data as Token} qrUrl={qrUrl} settings={settings} isMonochrome={printColorMode !== 'color'} />
           )}
@@ -557,7 +557,7 @@ const AlShaafiPrescriptionPrintout: React.FC<{
   }, [prescription, contentScore]);
 
   return (
-    <div className={`relative w-full max-w-[210mm] min-h-[297mm] h-[297mm] mx-auto bg-white border shadow-2xl rounded-sm print-a4-sheet font-sans text-black print:border-none print:shadow-none print:p-0 overflow-hidden flex flex-col justify-between ${
+    <div className={`relative w-full min-w-[680px] sm:min-w-0 max-w-[210mm] min-h-[297mm] h-[297mm] mx-auto bg-white border shadow-2xl rounded-sm print-a4-sheet font-sans text-black print:border-none print:shadow-none print:p-0 overflow-hidden flex flex-col justify-between ${
       isMono ? 'border-black text-black' : 'border-slate-200'
     }`}>
       {!isPreprinted && <AlShaafiWatermark isMonochrome={isMono} />}
@@ -878,7 +878,7 @@ const LabReportPrintout: React.FC<{ labOrder: LabTestOrder; qrUrl: string; setti
   isMonochrome = false,
 }) => {
   return (
-    <div className={`relative w-full max-w-[210mm] min-h-[297mm] h-[297mm] mx-auto bg-white border shadow-2xl rounded-sm print-a4-sheet font-sans text-slate-900 print:border-none print:shadow-none print:p-0 overflow-hidden flex flex-col justify-between ${
+    <div className={`relative w-full min-w-[680px] sm:min-w-0 max-w-[210mm] min-h-[297mm] h-[297mm] mx-auto bg-white border shadow-2xl rounded-sm print-a4-sheet font-sans text-slate-900 print:border-none print:shadow-none print:p-0 overflow-hidden flex flex-col justify-between ${
       isMonochrome ? 'border-slate-800 text-black' : 'border-slate-200'
     }`}>
       <AlShaafiWatermark isMonochrome={isMonochrome} />
@@ -1072,7 +1072,7 @@ const BillInvoicePrintout: React.FC<{
 
   return (
     <div
-      className={`relative w-full max-w-[210mm] min-h-[297mm] mx-auto p-6 sm:p-8 rounded-none bg-white shadow-xl print-a4-sheet font-sans print:border-none print:shadow-none print:p-0 print:m-0 flex flex-col ${
+      className={`relative w-full min-w-[680px] sm:min-w-0 max-w-[210mm] min-h-[297mm] mx-auto p-6 sm:p-8 rounded-none bg-white shadow-xl print-a4-sheet font-sans print:border-none print:shadow-none print:p-0 print:m-0 flex flex-col ${
         isPreprinted
           ? 'bg-transparent text-black border-transparent'
           : isMonochrome

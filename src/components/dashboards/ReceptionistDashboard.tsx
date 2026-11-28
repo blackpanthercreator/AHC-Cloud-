@@ -515,172 +515,172 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       <AttendanceWidget currentUser={currentUser} />
 
       {/* Professional Polish Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Daily Footfall</p>
-            <h3 className="text-2xl font-bold text-slate-800 mt-1">{patients.length}</h3>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Daily Footfall</p>
+            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">{patients.length}</h3>
           </div>
-          <div className="w-11 h-11 bg-sky-50 text-sky-600 rounded-lg flex items-center justify-center font-bold text-lg">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-sky-50 text-sky-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
             👥
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Queue</p>
-            <h3 className="text-2xl font-bold text-slate-800 mt-1">
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Active Queue</p>
+            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">
               {tokens.filter((t) => t.queueStatus === 'waiting' || t.queueStatus === 'in_consultation').length}
             </h3>
           </div>
-          <div className="w-11 h-11 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center font-bold text-lg">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
             ⏳
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Lab Pending</p>
-            <h3 className="text-2xl font-bold text-slate-800 mt-1">
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Lab Pending</p>
+            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">
               {store.getLabOrders().filter((l) => l.status === 'pending').length}
             </h3>
           </div>
-          <div className="w-11 h-11 bg-teal-50 text-teal-600 rounded-lg flex items-center justify-center font-bold text-lg">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-teal-50 text-teal-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
             🔬
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Daily Revenue</p>
-            <h3 className="text-2xl font-bold text-slate-800 mt-1">Rs. {todayRevenue}</h3>
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Daily Revenue</p>
+            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1 truncate">Rs. {todayRevenue}</h3>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center font-bold text-lg">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
             💰
           </div>
         </div>
       </div>
 
       {/* Reception Action Tabs */}
-      <div className="bg-white rounded-xl p-2.5 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+      <div className="bg-white rounded-xl p-2 sm:p-2.5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
           <button
             onClick={() => setActiveTab('tokens')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'tokens'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Ticket className="w-4 h-4" />
+            <Ticket className="w-4 h-4 shrink-0" />
             Issue Token
           </button>
 
           <button
             onClick={() => setActiveTab('register')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'register'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-4 h-4 shrink-0" />
             New Patient
           </button>
 
           <button
             onClick={() => setActiveTab('billing')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'billing'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-rose-50 hover:text-rose-700 font-extrabold'
             }`}
           >
-            <Receipt className="w-4 h-4 text-rose-500" />
+            <Receipt className={`w-4 h-4 shrink-0 ${activeTab === 'billing' ? 'text-white' : 'text-rose-500'}`} />
             Generate Bill ({bills.length})
           </button>
 
           <button
             onClick={() => setActiveTab('directory')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'directory'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Users className="w-4 h-4" />
+            <Users className="w-4 h-4 shrink-0" />
             Directory ({patients.length})
           </button>
 
           <button
             onClick={() => setActiveTab('queue')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'queue'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Clock className="w-4 h-4" />
+            <Clock className="w-4 h-4 shrink-0" />
             Queue Tracker ({tokens.filter((t) => t.queueStatus === 'waiting').length})
           </button>
 
           <button
             onClick={() => setActiveTab('prescriptions')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'prescriptions'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <FileText className="w-4 h-4 text-emerald-500" />
+            <FileText className={`w-4 h-4 shrink-0 ${activeTab === 'prescriptions' ? 'text-white' : 'text-emerald-500'}`} />
             Prescriptions & Printing ({prescriptions.length})
           </button>
 
           <button
             onClick={() => setActiveTab('lobby')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'lobby'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Tv className="w-4 h-4" />
+            <Tv className="w-4 h-4 shrink-0" />
             Lobby Display
           </button>
 
           <button
             onClick={() => setActiveTab('finance')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'finance'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <DollarSign className="w-4 h-4" />
+            <DollarSign className="w-4 h-4 shrink-0" />
             Billing (Rs. {todayRevenue})
           </button>
 
           <button
             onClick={() => setActiveTab('nursing')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'nursing'
                 ? 'bg-sky-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-4 h-4 shrink-0" />
             Home Nursing
           </button>
 
           <button
             onClick={() => setActiveTab('saved_documents')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'saved_documents'
                 ? 'bg-rose-700 text-white shadow-xs font-bold'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <FileCheck className="w-4 h-4 text-rose-500" />
+            <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'saved_documents' ? 'text-white' : 'text-rose-500'}`} />
             Saved PDF Vault ({store.getSavedDocuments().length})
           </button>
         </div>
@@ -688,7 +688,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
         {/* QR Code Scanner Trigger Button */}
         <button
           onClick={() => setShowQRScanner(true)}
-          className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-all shadow-xs shrink-0"
+          className="flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-all shadow-xs shrink-0 w-full sm:w-auto cursor-pointer"
         >
           <QrCode className="w-4 h-4" />
           Scan Token QR Slip
@@ -1396,7 +1396,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
                 </div>
 
                 <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[680px] text-left text-xs">
                     <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px]">
                       <tr>
                         <th className="p-3 w-10 text-center">#</th>
@@ -1851,12 +1851,12 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
 
       {/* Tab 5: Lobby Display Board */}
       {activeTab === 'lobby' && (
-        <div className="bg-slate-900 text-white rounded-3xl p-8 border border-slate-800 shadow-2xl space-y-8">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-800 shadow-2xl space-y-6 sm:space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="flex items-center gap-3">
-              <Tv className="w-8 h-8 text-cyan-400 animate-pulse" />
+              <Tv className="w-7 h-7 sm:w-8 sm:h-8 text-cyan-400 animate-pulse shrink-0" />
               <div>
-                <h2 className="text-xl font-black text-white">AHC CLOUD PUBLIC LOBBY BOARD</h2>
+                <h2 className="text-lg sm:text-xl font-black text-white">AHC CLOUD PUBLIC LOBBY BOARD</h2>
                 <p className="text-xs text-teal-300">Live Serving Token Display Screen for Waiting Patients</p>
               </div>
             </div>
@@ -1865,26 +1865,26 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {doctorsList.map((doc, idx) => {
               const servingToken = tokens.find(
                 (t) => t.doctorId === doc.id && t.queueStatus === 'in_consultation'
               );
 
               return (
-                <div key={`${doc.id}-${idx}`} className="bg-slate-800/80 border border-slate-700 p-6 rounded-2xl flex flex-col justify-between">
+                <div key={`${doc.id}-${idx}`} className="bg-slate-800/80 border border-slate-700 p-4 sm:p-6 rounded-2xl flex flex-col justify-between">
                   <div>
                     <span className="text-xs font-bold text-teal-400 uppercase tracking-widest block">
                       {doc.department}
                     </span>
-                    <h3 className="text-lg font-black text-white mt-1">{doc.name}</h3>
+                    <h3 className="text-base sm:text-lg font-black text-white mt-1">{doc.name}</h3>
                   </div>
 
-                  <div className="my-6 text-center bg-slate-900/90 border border-teal-500/30 p-6 rounded-2xl">
+                  <div className="my-4 sm:my-6 text-center bg-slate-900/90 border border-teal-500/30 p-4 sm:p-6 rounded-2xl">
                     <span className="text-xs font-bold uppercase text-slate-400 tracking-wider block">
                       Now Serving Token Number
                     </span>
-                    <div className="text-6xl font-black font-mono my-2 text-cyan-400 tracking-wider animate-pulse">
+                    <div className="text-4xl sm:text-6xl font-black font-mono my-2 text-cyan-400 tracking-wider animate-pulse">
                       {servingToken ? servingToken.tokenNumber : '---'}
                     </div>
                     <p className="text-sm font-extrabold text-white">
@@ -2187,8 +2187,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
 
       {/* Edit Bill Modal (Manual Date, Time & Details) */}
       {editingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto my-auto animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">

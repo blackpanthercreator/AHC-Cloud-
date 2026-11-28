@@ -279,7 +279,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
             </span>
           </h3>
 
-          <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+          <div className="space-y-3 max-h-[260px] lg:max-h-[600px] overflow-y-auto pr-1">
             {tokens.length === 0 ? (
               <p className="text-xs text-slate-400 italic">No patients assigned today.</p>
             ) : (
@@ -355,11 +355,11 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
               </div>
 
               {/* Tab Navigation: Consultation vs History */}
-              <div className="bg-slate-100 border-b border-slate-200 px-6 py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="bg-slate-100 border-b border-slate-200 px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar w-full xl:w-auto">
                   <button
                     onClick={() => setActiveTab('consultation')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeTab === 'consultation'
                         ? 'bg-sky-600 text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-200/60'
@@ -370,7 +370,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
                   </button>
                   <button
                     onClick={() => setActiveTab('history')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeTab === 'history'
                         ? 'bg-sky-600 text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-200/60'
@@ -381,7 +381,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -402,7 +402,7 @@ Please provide clinical differential diagnoses, red-flag symptoms, and evidence-
                         })
                       );
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 text-teal-800 border border-teal-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 text-teal-800 border border-teal-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
                     title="Open Gemini AI Clinical Consult with current patient case"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-teal-600 group-hover:rotate-12 transition-transform" />
@@ -412,14 +412,14 @@ Please provide clinical differential diagnoses, red-flag symptoms, and evidence-
                   <button
                     type="button"
                     onClick={() => setIsMedicalRecordPrintOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
                     title="Print standard A4 Medical Record dossier for this patient"
                   >
                     <Printer className="w-3.5 h-3.5 text-rose-600" />
                     <span>Print A4 Record</span>
                   </button>
 
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[11px] font-mono text-slate-500 hidden sm:block">
                     Doctor: <strong className="text-slate-800">{currentUser.name}</strong>
                   </div>
                 </div>
@@ -427,7 +427,7 @@ Please provide clinical differential diagnoses, red-flag symptoms, and evidence-
 
               {/* Tab 1: Active Consultation Form */}
               {activeTab === 'consultation' && (
-                <div className="p-6 space-y-6">
+                <div className="p-4 sm:p-6 space-y-6">
                   {/* Vitals Bar Input */}
                   <div className="bg-sky-50/80 border border-sky-200 p-4 rounded-xl">
                     <span className="text-[10px] font-bold text-sky-900 uppercase tracking-wider block mb-2 flex items-center gap-1.5">
@@ -791,7 +791,7 @@ Please provide clinical differential diagnoses, red-flag symptoms, and evidence-
 
               {/* Tab 2: Patient Medical History */}
               {activeTab === 'history' && (
-                <div className="p-6 space-y-4">
+                <div className="p-4 sm:p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
                     <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
                       <History className="w-4 h-4 text-sky-600" />
@@ -817,12 +817,12 @@ Please provide clinical differential diagnoses, red-flag symptoms, and evidence-
                     <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
                       {patientHistory.map((rx, idx) => (
                         <div key={`${rx.id}-${idx}`} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                          <div className="flex items-center justify-between border-b pb-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2">
                             <div>
                               <span className="font-mono font-bold text-sky-700 text-xs">{rx.id}</span>
                               <span className="text-[11px] text-slate-500 block">Consultation Date: {rx.date}</span>
                             </div>
-                            <span className="bg-sky-100 text-sky-900 text-[10px] font-bold px-2.5 py-1 rounded-full">
+                            <span className="bg-sky-100 text-sky-900 text-[10px] font-bold px-2.5 py-1 rounded-full self-start sm:self-auto">
                               Dr. {rx.doctorName} ({rx.doctorSpecialty})
                             </span>
                           </div>

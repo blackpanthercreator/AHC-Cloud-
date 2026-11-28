@@ -129,7 +129,7 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-700 border border-rose-100 flex items-center justify-center font-bold text-lg shrink-0">
             <FileCheck className="w-6 h-6" />
@@ -168,7 +168,7 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
         </div>
 
         {/* Category Pills */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 text-xs font-semibold">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 md:pb-0 text-xs font-semibold">
           {categories.map((cat) => (
             <button
               key={cat}
@@ -280,16 +280,16 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
       {viewingDoc && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
-            <div className="p-4 bg-slate-900 text-white flex justify-between items-center border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-rose-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">{viewingDoc.title}</h3>
-                  <p className="text-[10px] text-slate-400 font-mono">ID: {viewingDoc.id} • Saved on {viewingDoc.date}</p>
+            <div className="p-3 sm:p-4 bg-slate-900 text-white flex flex-wrap justify-between items-center gap-2 border-b border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-5 h-5 text-rose-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-bold text-xs sm:text-sm text-white truncate">{viewingDoc.title}</h3>
+                  <p className="text-[10px] text-slate-400 font-mono truncate">ID: {viewingDoc.id} • Saved on {viewingDoc.date}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleDownloadPdf(viewingDoc)}
                   disabled={downloadingId === viewingDoc.id}
@@ -314,9 +314,9 @@ export const SavedDocumentsArchive: React.FC<SavedDocumentsArchiveProps> = ({ cu
             </div>
 
             {/* Render HTML content safely in an isolated pure-white A4 preview box */}
-            <div className="p-4 sm:p-6 overflow-auto flex-1 bg-slate-200 flex justify-center">
+            <div className="p-3 sm:p-6 overflow-auto flex-1 bg-slate-200 flex justify-start md:justify-center">
               <div
-                className="bg-white text-black shadow-lg"
+                className="bg-white text-black shadow-lg min-w-[680px] sm:min-w-0"
                 style={{ backgroundColor: '#ffffff', color: '#000000', colorScheme: 'light' }}
                 dangerouslySetInnerHTML={{ __html: viewingDoc.contentHtml }}
               />

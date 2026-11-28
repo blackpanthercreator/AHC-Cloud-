@@ -247,10 +247,10 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
         </div>
 
         {/* Tab Selector */}
-        <div className="flex items-center bg-slate-100 border border-slate-200 p-1.5 rounded-xl text-xs font-bold w-full md:w-auto justify-stretch">
+        <div className="flex items-center bg-slate-100 border border-slate-200 p-1.5 rounded-xl text-xs font-bold w-full md:w-auto overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('inventory')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'inventory'
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -261,7 +261,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
           </button>
           <button
             onClick={() => setActiveTab('queue')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'queue'
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -450,27 +450,27 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setIsPrintStockListOpen(true)}
-                className="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-extrabold text-xs px-3.5 py-2.5 rounded-xl transition-all flex items-center gap-1.5 shrink-0"
+                className="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-extrabold text-xs px-3.5 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shrink-0 flex-1 sm:flex-none cursor-pointer"
               >
                 <Printer className="w-4 h-4 text-slate-600" />
-                Print Stock List Sheet
+                <span>Print Stock List Sheet</span>
               </button>
               <button
                 onClick={handleOpenAddModal}
-                className="bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+                className="bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0 flex-1 sm:flex-none cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Add Medicine Stock
+                <span>Add Medicine Stock</span>
               </button>
             </div>
           </div>
 
           {/* Available Medicine List Table */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/50">
+            <div className="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 bg-slate-50/50">
               <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
                 <FileText className="w-4 h-4 text-teal-700" /> AVAILABLE MEDICINE (Inventory List)
               </h3>
@@ -662,7 +662,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
               ) : (
                 pendingDispense.map((rx, idx) => (
                   <div key={`${rx.id}-${idx}`} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
-                    <div className="flex justify-between items-start">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2.5">
                       <div>
                         <span className="font-mono font-bold text-teal-800 text-xs">{rx.id}</span>
                         <h4 className="font-extrabold text-slate-900 text-sm">{rx.patientName}</h4>
@@ -670,7 +670,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                       </div>
                       <button
                         onClick={() => handleDispense(rx.id)}
-                        className="bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center gap-1.5"
+                        className="bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto cursor-pointer"
                       >
                         <PackageCheck className="w-4 h-4" />
                         Mark Dispensed
@@ -681,9 +681,9 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                     <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1.5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribed Medicines:</span>
                       {rx.medicines.map((m, i) => (
-                        <div key={i} className="flex justify-between items-center text-xs border-b border-slate-100 last:border-0 pb-1">
+                        <div key={i} className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-xs border-b border-slate-100 last:border-0 pb-1.5 sm:pb-1">
                           <span className="font-bold text-slate-900">{m.name}</span>
-                          <span className="font-mono text-teal-800">{m.dosage} ({m.frequency}) • {m.duration}</span>
+                          <span className="font-mono text-teal-800 text-[11px]">{m.dosage} ({m.frequency}) • {m.duration}</span>
                         </div>
                       ))}
                     </div>
@@ -735,23 +735,23 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
 
       {/* ADD / EDIT MEDICINE STOCK MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto my-auto">
             <div className="flex justify-between items-center border-b border-slate-200 pb-3">
-              <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider flex items-center gap-2">
-                <Pill className="w-4 h-4 text-teal-700" />
+              <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2">
+                <Pill className="w-4 h-4 text-teal-700 shrink-0" />
                 {editingMed ? 'Edit Medicine Stock Record' : 'Enter New Pharmacy Medicine Stock'}
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveMedicine} className="space-y-3 text-xs">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase mb-1">S.NO</label>
                   <input
@@ -762,7 +762,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                     required
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 uppercase mb-1">Medicine Name (e.g. Tab. C-Kast 10mg)</label>
                   <input
                     type="text"
@@ -787,7 +787,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase mb-1">Stock Quantity</label>
                   <input
@@ -816,7 +816,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase mb-1">Issue / Received Date</label>
                   <input
@@ -837,7 +837,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase mb-1">Batch Number</label>
                   <input
@@ -892,10 +892,10 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
 
       {/* PRINT OFFICIAL MEDICINE STOCK SHEET MODAL */}
       {isPrintStockListOpen && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-6 overflow-y-auto max-h-[90vh]">
+        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-3 sm:p-6 space-y-4 sm:space-y-6 overflow-y-auto max-h-[92vh]">
             <div className="flex flex-wrap justify-between items-center border-b pb-3 print:hidden gap-2">
-              <h3 className="font-extrabold text-slate-900 text-sm uppercase tracking-wider flex items-center gap-2">
+              <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2">
                 <Printer className="w-4 h-4 text-teal-700" /> Printable Official Medicine Stock Sheet
               </h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -950,9 +950,10 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
             </div>
 
             {/* Print Document Content matching uploaded sheet format on A4 Letterhead */}
-            <div id="pharmacy-stock-sheet-content" className={`p-6 border rounded-xl space-y-4 bg-white text-slate-900 font-sans print-a4-sheet max-w-[210mm] min-h-[297mm] mx-auto relative overflow-hidden flex flex-col justify-between ${
-              pharmacyPrintMode === 'monochrome' ? 'border-slate-800 text-black' : 'border-slate-200'
-            }`}>
+            <div className="overflow-x-auto">
+              <div id="pharmacy-stock-sheet-content" className={`p-6 border rounded-xl space-y-4 bg-white text-slate-900 font-sans print-a4-sheet min-w-[680px] max-w-[210mm] min-h-[297mm] mx-auto relative overflow-hidden flex flex-col justify-between ${
+                pharmacyPrintMode === 'monochrome' ? 'border-slate-800 text-black' : 'border-slate-200'
+              }`}>
               {/* Header Letterhead */}
               <div>
                 <div className={`flex items-start justify-between border-b-2 pb-4 mb-4 ${
@@ -1017,6 +1018,7 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
                     1-B Guldasht Town Zarar Shaheed Road Lahore Cantt | Ph: 0423-6630654
                   </p>
                 </div>
+              </div>
               </div>
             </div>
           </div>

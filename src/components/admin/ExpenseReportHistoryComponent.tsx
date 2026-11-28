@@ -1001,8 +1001,8 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
 
       {/* ADD / EDIT EXPENSE MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto my-auto animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
@@ -1168,15 +1168,15 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
 
       {/* SINGLE VOUCHER PRINT MODAL */}
       {selectedVoucherForPrint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-extrabold text-slate-900 text-base">Official Hospital Payment Voucher</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto my-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">Official Hospital Payment Voucher</h3>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 sm:px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print Voucher</span>
@@ -1192,7 +1192,8 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
             </div>
 
             {/* Standard A4 Printable Single Voucher Box */}
-            <div className="p-6 border-2 border-slate-900 rounded-none bg-white font-sans space-y-5 text-black">
+            <div className="overflow-x-auto">
+              <div className="p-6 border-2 border-slate-900 rounded-none bg-white font-sans space-y-5 text-black min-w-[560px] sm:min-w-0">
               {/* Header */}
               <div className="flex items-center justify-between border-b-2 border-black pb-3">
                 <div className="flex items-center">
@@ -1252,6 +1253,7 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
               <div className="pt-2 text-center text-[9px] text-slate-500 border-t border-slate-200">
                 Al-Shaafi Healthcare • 1-B, Guldasht Town Zarar Shaheed Road, Lahore Cantt. • 0423-6630654
               </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1259,18 +1261,18 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
 
       {/* FULL AUDIT REPORT PRINT MODAL */}
       {isAuditReportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto my-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
               <div>
-                <h3 className="font-extrabold text-slate-900 text-base">Print Certified Expense Audit Statement</h3>
+                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">Print Certified Expense Audit Statement</h3>
                 <p className="text-xs text-slate-500">Official statement matching active filters</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 sm:px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print Document</span>
@@ -1286,7 +1288,8 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
             </div>
 
             {/* Printable A4 Container */}
-            <div className="p-8 border-2 border-black bg-white text-black font-sans space-y-6">
+            <div className="overflow-x-auto">
+              <div className="p-6 sm:p-8 border-2 border-black bg-white text-black font-sans space-y-6 min-w-[680px] sm:min-w-0">
               {/* Official Letterhead */}
               <div className="flex items-center justify-between border-b-2 border-black pb-4">
                 <AHCLogo size="md" showText={true} />
@@ -1388,6 +1391,7 @@ export const ExpenseReportHistoryComponent: React.FC<ExpenseReportHistoryCompone
                 <p className="text-[9px] text-slate-500 uppercase">
                   CONFIDENTIAL FINANCIAL AUDIT RECORD • STRICTLY FOR HOSPITAL AUDIT &amp; REGULATORY COMPLIANCE
                 </p>
+              </div>
               </div>
             </div>
           </div>

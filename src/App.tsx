@@ -42,6 +42,8 @@ import {
   Sparkles,
   Mic,
   Printer,
+  MoreVertical,
+  X,
 } from 'lucide-react';
 
 export default function App() {
@@ -93,6 +95,8 @@ export default function App() {
     type: ReportType;
     patientId?: string;
   }>({ isOpen: false, type: 'attendance' });
+
+  const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
 
   const isOnline = useOnlineStatus();
 
@@ -463,65 +467,65 @@ export default function App() {
   const patientData = !isStaff ? (currentUser.data as Patient) : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 flex flex-col justify-between relative pb-24">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 flex flex-col justify-between relative pb-24 overflow-x-clip">
       {/* Windows 11 Liquid Glass Ambient Gradient & Floating Orbs */}
       <LiquidAmbientBackground />
 
       {/* Universal Professional Polish Top Application Header */}
       <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <AHCLogo size="md" showText={true} />
-            <span className="hidden md:inline-block h-6 w-px bg-slate-200" />
-            <span className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
+            <span className="hidden xl:inline-block h-6 w-px bg-slate-200 dark:bg-slate-700" />
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-1 rounded-full whitespace-nowrap">
               AHC Cloud Healthcare Console
             </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full shadow-2xs">
-              <Globe className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1 rounded-full shadow-2xs whitespace-nowrap shrink-0">
+              <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               www.AHC Cloud.com.pk
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Super Admin & Hospital Admin Universal Portal Switcher */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Super Admin & Hospital Admin Universal Portal Switcher (Desktop) */}
             {isStaff && staffData && isAdminStaff(staffData) && (
-              <div className="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-xl text-[11px] font-bold">
+              <div className="hidden lg:flex items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 rounded-xl text-[11px] font-bold">
                 <button
                   onClick={() => handleRoleSwitch('admin')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    activePortalRole === 'admin' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    activePortalRole === 'admin' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
                   Admin
                 </button>
                 <button
                   onClick={() => handleRoleSwitch('receptionist')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    activePortalRole === 'receptionist' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    activePortalRole === 'receptionist' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
                   Reception
                 </button>
                 <button
                   onClick={() => handleRoleSwitch('doctor')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    activePortalRole === 'doctor' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    activePortalRole === 'doctor' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
                   Doctor
                 </button>
                 <button
                   onClick={() => handleRoleSwitch('lab')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    activePortalRole === 'lab' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    activePortalRole === 'lab' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
                   Lab
                 </button>
                 <button
                   onClick={() => handleRoleSwitch('pharmacy')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    activePortalRole === 'pharmacy' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    activePortalRole === 'pharmacy' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
                   Pharmacy
@@ -531,10 +535,10 @@ export default function App() {
 
             {/* Live Sync / Offline Status Indicator */}
             <div
-              className={`hidden lg:flex items-center gap-1.5 border text-[11px] font-bold px-2.5 py-1 rounded-lg ${
+              className={`hidden xl:flex items-center gap-1.5 border text-[11px] font-bold px-2.5 py-1 rounded-lg whitespace-nowrap ${
                 isOnline
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                  : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
               }`}
             >
               <span
@@ -547,51 +551,119 @@ export default function App() {
 
             <PWAInstallButton variant="light" />
 
-            {/* Gemini AI Hospital Assistant Trigger Button */}
-            <button
-              onClick={() => {
-                setGeminiChatRole('hospital_info');
-                setIsGeminiChatOpen(true);
-              }}
-              className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/60 dark:to-emerald-950/60 hover:from-teal-100 hover:to-emerald-100 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
-              title="Ask Gemini Hospital AI (Hospital info, timings, doctors, consultation - Ctrl+J)"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-12 transition-transform" />
-              <span className="hidden sm:inline">Ask Hospital AI</span>
-            </button>
+            {/* Desktop Quick Action Buttons */}
+            <div className="hidden md:flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setGeminiChatRole('hospital_info');
+                  setIsGeminiChatOpen(true);
+                }}
+                className="flex items-center gap-1.5 bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/60 dark:to-emerald-950/60 hover:from-teal-100 hover:to-emerald-100 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group whitespace-nowrap"
+                title="Ask Gemini Hospital AI (Hospital info, timings, doctors, consultation - Ctrl+J)"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:rotate-12 transition-transform" />
+                <span className="hidden lg:inline">Ask Hospital AI</span>
+              </button>
 
-            {/* Voice Transcribe Trigger Button */}
-            <button
-              onClick={() => setIsGeminiTranscribeOpen(true)}
-              className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
-              title="Transcribe Audio via Microphone (gemini-3.5-transcribe • Ctrl+M)"
-            >
-              <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden sm:inline">Transcribe</span>
-            </button>
+              <button
+                onClick={() => setIsGeminiTranscribeOpen(true)}
+                className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 hover:text-emerald-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group whitespace-nowrap"
+                title="Transcribe Audio via Microphone (gemini-3.5-transcribe • Ctrl+M)"
+              >
+                <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                <span className="hidden xl:inline">Transcribe</span>
+              </button>
 
-            {/* Global Command Palette / Search Trigger Button */}
-            <button
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-slate-600 dark:text-slate-300 hover:text-teal-900 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group"
-              title="Open Quick Search & Commands (Ctrl+K / Cmd+K)"
-            >
-              <Search className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden sm:inline">Commands</span>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400 font-bold">
-                Ctrl+K
-              </kbd>
-            </button>
+              <button
+                onClick={() => setIsCommandPaletteOpen(true)}
+                className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-slate-600 dark:text-slate-300 hover:text-teal-900 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs group whitespace-nowrap"
+                title="Open Quick Search & Commands (Ctrl+K / Cmd+K)"
+              >
+                <Search className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition-transform" />
+                <span className="hidden xl:inline">Commands</span>
+                <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400 font-bold">
+                  Ctrl+K
+                </kbd>
+              </button>
 
-            {/* Quick Export PDF Reports Button */}
-            <button
-              onClick={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
-              className="flex items-center gap-1.5 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 group"
-              title="Export Attendance Reports, Patient Records, and Financial Summaries as PDF"
-            >
-              <Printer className="w-3.5 h-3.5 text-teal-200 group-hover:rotate-12 transition-transform" />
-              <span className="hidden sm:inline">Export PDF</span>
-            </button>
+              <button
+                onClick={() => setExportReportModal({ isOpen: true, type: 'attendance' })}
+                className="flex items-center gap-1.5 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 group whitespace-nowrap"
+                title="Export Attendance Reports, Patient Records, and Financial Summaries as PDF"
+              >
+                <Printer className="w-3.5 h-3.5 text-teal-200 group-hover:rotate-12 transition-transform" />
+                <span className="hidden lg:inline">Export PDF</span>
+              </button>
+            </div>
+
+            {/* Mobile Quick Tools Menu Trigger */}
+            <div className="relative md:hidden">
+              <button
+                type="button"
+                onClick={() => setIsMobileToolsOpen((prev) => !prev)}
+                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer"
+                title="Quick Tools & Export Menu"
+                aria-label="Quick Tools Menu"
+              >
+                {isMobileToolsOpen ? <X className="w-4 h-4" /> : <MoreVertical className="w-4 h-4" />}
+              </button>
+
+              {isMobileToolsOpen && (
+                <div className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-24px)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-2 space-y-1 z-50">
+                  <div className="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 uppercase tracking-wider">Hospital Tools</span>
+                    <span className={isOnline ? 'text-emerald-600' : 'text-amber-600'}>
+                      {isOnline ? 'Live Sync' : 'Offline'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      setGeminiChatRole('hospital_info');
+                      setIsGeminiChatOpen(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-slate-800 text-left cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
+                    <span>Ask Hospital AI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      setIsGeminiTranscribeOpen(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-800 text-left cursor-pointer"
+                  >
+                    <Mic className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Voice Dictation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      setIsCommandPaletteOpen(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-left cursor-pointer"
+                  >
+                    <Search className="w-4 h-4 text-sky-600 shrink-0" />
+                    <span>Quick Commands & Search</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      setExportReportModal({ isOpen: true, type: 'attendance' });
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-slate-800 text-left cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-teal-600 shrink-0" />
+                    <span>Export PDF Reports</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Night Shift Theme Toggle Switch */}
             <ThemeToggle showLabel={true} />
@@ -602,10 +674,10 @@ export default function App() {
             {/* Current Session Profile Info with Custom Photo Upload */}
             <button
               onClick={() => setIsPhotoModalOpen(true)}
-              className="flex items-center gap-2.5 bg-slate-50 hover:bg-teal-50/50 border border-slate-200 hover:border-teal-200 px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer group"
+              className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-teal-50/50 border border-slate-200 dark:border-slate-700 hover:border-teal-200 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs transition-all cursor-pointer group"
               title="Click to change profile photo"
             >
-              <div className="relative w-8 h-8 rounded-full overflow-hidden bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 border border-teal-200 shadow-xs">
+              <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 border border-teal-200 shadow-xs">
                 {(isStaff ? staffData?.photoUrl : patientData?.photoUrl) ? (
                   <img
                     src={isStaff ? staffData?.photoUrl : patientData?.photoUrl}
@@ -621,7 +693,7 @@ export default function App() {
                 </div>
               </div>
               <div className="hidden sm:block text-left">
-                <span className="font-bold text-slate-800 group-hover:text-teal-900 block leading-tight flex items-center gap-1">
+                <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-teal-900 block leading-tight flex items-center gap-1 max-w-[120px] truncate">
                   {isStaff ? staffData?.name : patientData?.name}
                 </span>
                 <span className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">
@@ -632,13 +704,43 @@ export default function App() {
 
             <button
               onClick={handleLogout}
-              className="p-2 bg-white hover:bg-slate-100 text-slate-500 hover:text-rose-600 rounded-xl border border-slate-200 transition-colors"
+              className="p-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 hover:text-rose-600 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {/* Mobile / Tablet Admin Portal Switcher Strip */}
+        {isStaff && staffData && isAdminStaff(staffData) && (
+          <div className="lg:hidden border-t border-slate-200/70 dark:border-slate-800/70 px-3 sm:px-6 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+              Portal:
+            </span>
+            {(
+              [
+                { id: 'admin', label: 'Admin' },
+                { id: 'receptionist', label: 'Reception' },
+                { id: 'doctor', label: 'Doctor' },
+                { id: 'lab', label: 'Lab' },
+                { id: 'pharmacy', label: 'Pharmacy' },
+              ] as { id: Role; label: string }[]
+            ).map((portal) => (
+              <button
+                key={portal.id}
+                onClick={() => handleRoleSwitch(portal.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  activePortalRole === portal.id
+                    ? 'bg-teal-700 text-white shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                {portal.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* Profile Photo Upload Modal */}
@@ -662,7 +764,7 @@ export default function App() {
       )}
 
       {/* Main Dashboard Workspace Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full flex-1">
         {activePortalRole === 'receptionist' && staffData && (
           <ReceptionistDashboard currentUser={staffData} />
         )}
@@ -692,10 +794,10 @@ export default function App() {
       <ToastContainer />
 
       {/* Footer */}
-      <footer className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] py-3.5 px-6 mb-14 sm:mb-16">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] py-3.5 px-4 sm:px-6 mb-20 md:mb-16">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p>© 2026 AHC Cloud • Hospital Management Ecosystem • <strong>www.AHC Cloud.com.pk</strong></p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3">
             <button
               onClick={() => {
                 if (isStaff && staffData && isAdminStaff(staffData)) {
@@ -704,7 +806,7 @@ export default function App() {
                   setIsAdminModalOpen(true);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-teal-700 font-bold transition-all border border-slate-200 cursor-pointer text-[11px]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 hover:text-teal-700 font-bold transition-all border border-slate-200 dark:border-slate-700 cursor-pointer text-[11px]"
               title="Admin Portal Access"
             >
               <Lock className="w-3 h-3 text-teal-600" />

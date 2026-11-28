@@ -81,24 +81,24 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
       <AttendanceWidget currentUser={currentUser} />
 
       {/* Header Banner */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center font-bold text-lg shrink-0">
+      <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center font-bold text-lg shrink-0">
             <FlaskConical className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-800">Pathology Lab & Diagnostic Desk</h2>
+            <h2 className="text-base sm:text-lg font-bold text-slate-800">Pathology Lab & Diagnostic Desk</h2>
             <p className="text-xs text-slate-500 font-medium">
               Technician: {currentUser.name} • Central Pathology & Hematology
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="bg-orange-50 text-orange-700 border border-orange-100 px-4 py-2 rounded-lg font-semibold">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs w-full md:w-auto">
+          <div className="bg-orange-50 text-orange-700 border border-orange-100 px-3.5 py-2 rounded-lg font-semibold flex-1 sm:flex-none text-center sm:text-left">
             Pending Tests: <strong className="text-orange-900 text-sm font-bold">{pendingOrders.length}</strong>
           </div>
-          <div className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-4 py-2 rounded-lg font-semibold">
+          <div className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-3.5 py-2 rounded-lg font-semibold flex-1 sm:flex-none text-center sm:text-left">
             Completed: <strong className="text-emerald-900 text-sm font-bold">{completedOrders.length}</strong>
           </div>
         </div>
@@ -120,10 +120,10 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
               pendingOrders.map((order, idx) => (
                 <div
                   key={`${order.id}-${idx}`}
-                  className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-3 text-xs"
+                  className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono font-bold text-teal-800">{order.id}</span>
                       <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded uppercase">
                         Pending
@@ -137,7 +137,7 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
 
                   <button
                     onClick={() => handleOpenResultEntry(order)}
-                    className="bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition-colors shrink-0 shadow-sm"
+                    className="bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs px-3.5 py-2.5 sm:py-2 rounded-xl transition-colors shrink-0 shadow-sm w-full sm:w-auto cursor-pointer"
                   >
                     Input Results
                   </button>
@@ -191,18 +191,18 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
 
       {/* Result Entry Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden">
-            <div className="bg-teal-900 text-white p-4 flex justify-between items-center">
-              <h3 className="font-extrabold text-sm uppercase tracking-wider">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] overflow-y-auto my-auto">
+            <div className="bg-teal-900 text-white p-4 flex justify-between items-center gap-3 sticky top-0 z-10">
+              <h3 className="font-extrabold text-xs sm:text-sm uppercase tracking-wider">
                 Input Lab Result: {selectedOrder.testName} ({selectedOrder.patientName})
               </h3>
-              <button onClick={() => setSelectedOrder(null)} className="text-slate-300 hover:text-white">
+              <button onClick={() => setSelectedOrder(null)} className="text-slate-300 hover:text-white p-1 shrink-0 cursor-pointer">
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSubmitResult} className="p-6 space-y-4">
+            <form onSubmit={handleSubmitResult} className="p-4 sm:p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                   Overall Impression / Summary
@@ -229,50 +229,54 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
                 </div>
 
                 {detailedResults.map((item, idx) => (
-                  <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-12 gap-2 text-xs items-center">
-                    <div className="col-span-4">
+                  <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-center">
+                    <div className="sm:col-span-4">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-0.5 sm:hidden">Parameter</label>
                       <input
                         type="text"
                         required
                         placeholder="Parameter Name"
                         value={item.parameter}
                         onChange={(e) => handleUpdateParameter(idx, 'parameter', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-bold"
+                        className="w-full bg-white border border-slate-300 rounded p-2 sm:p-1.5 font-bold"
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-0.5 sm:hidden">Value</label>
                       <input
                         type="text"
                         required
                         placeholder="Value"
                         value={item.value}
                         onChange={(e) => handleUpdateParameter(idx, 'value', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono font-bold"
+                        className="w-full bg-white border border-slate-300 rounded p-2 sm:p-1.5 font-mono font-bold"
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-0.5 sm:hidden">Unit</label>
                       <input
                         type="text"
                         placeholder="Unit"
                         value={item.unit}
                         onChange={(e) => handleUpdateParameter(idx, 'unit', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono"
+                        className="w-full bg-white border border-slate-300 rounded p-2 sm:p-1.5 font-mono"
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-0.5 sm:hidden">Reference Range</label>
                       <input
                         type="text"
                         placeholder="Ref Range"
                         value={item.referenceRange}
                         onChange={(e) => handleUpdateParameter(idx, 'referenceRange', e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded p-1.5 font-mono text-[11px]"
+                        className="w-full bg-white border border-slate-300 rounded p-2 sm:p-1.5 font-mono text-[11px]"
                       />
                     </div>
-                    <div className="col-span-2 flex items-center justify-between">
+                    <div className="sm:col-span-2 flex items-center justify-between gap-2">
                       <select
                         value={item.status}
                         onChange={(e) => handleUpdateParameter(idx, 'status', e.target.value)}
-                        className="bg-white border border-slate-300 rounded p-1 text-[10px] font-bold"
+                        className="flex-1 sm:flex-none bg-white border border-slate-300 rounded p-2 sm:p-1 text-[11px] sm:text-[10px] font-bold"
                       >
                         <option value="normal">Normal</option>
                         <option value="abnormal">Abnormal</option>
@@ -280,7 +284,7 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
                       <button
                         type="button"
                         onClick={() => handleRemoveParameter(idx)}
-                        className="text-rose-500 p-1"
+                        className="text-rose-500 hover:bg-rose-50 rounded p-1.5 cursor-pointer"
                       >
                         ✕
                       </button>

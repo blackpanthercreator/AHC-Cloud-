@@ -290,12 +290,12 @@ export const MedicalRecordPrintModal: React.FC<MedicalRecordPrintModalProps> = (
         {/* Printable Canvas (Preview on screen, pristine A4 layout in print) */}
         <div
           id="printable-letterhead-content"
-          className="p-3 sm:p-8 overflow-y-auto bg-slate-950/60 flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible printable-medical-record"
+          className="p-3 sm:p-8 overflow-auto bg-slate-950/60 flex justify-start md:justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible printable-medical-record"
         >
           {/* A4 Sheet Container */}
           <div
             id="printable-medical-record-content"
-            className={`relative w-full max-w-[210mm] min-h-[297mm] mx-auto bg-white border rounded-sm font-sans text-black shadow-2xl print:border-none print:shadow-none print:p-0 print-a4-sheet ${
+            className={`relative w-full min-w-[680px] sm:min-w-0 max-w-[210mm] min-h-[297mm] mx-auto bg-white border rounded-sm font-sans text-black shadow-2xl print:border-none print:shadow-none print:p-0 print-a4-sheet ${
               isMono ? 'border-black text-black' : 'border-slate-300'
             }`}
             style={{

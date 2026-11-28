@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'light' | 'dark' }> = ({ var
           }`}
         >
           <Download className="w-3.5 h-3.5" />
-          <span>Install App</span>
+          <span className="hidden sm:inline">Install App</span>
         </button>
 
         {showIOSGuide && (
@@ -53,7 +53,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'light' | 'dark' }> = ({ var
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full rounded-xl bg-teal-600 hover:bg-teal-500 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                className="mt-4 w-full rounded-xl bg-teal-600 hover:bg-teal-500 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -82,19 +82,19 @@ export const OfflineIndicator: React.FC = () => {
 
   if (!isOnline) {
     return (
-      <div className="fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600/95 backdrop-blur-md border border-amber-400/50 px-3.5 py-2 text-xs font-bold text-white shadow-xl">
+      <div className="fixed bottom-20 left-3 sm:left-4 z-40 max-w-[calc(100vw-88px)] flex items-center gap-2 rounded-xl bg-amber-600/95 backdrop-blur-md border border-amber-400/50 px-3 py-2 text-[11px] sm:text-xs font-bold text-white shadow-xl">
         <WifiOff className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-        <span>
-          Offline Mode — Changes saved locally{pendingCount > 0 ? ` (${pendingCount} pending sync)` : ''}
+        <span className="truncate sm:whitespace-normal">
+          Offline Mode — Saved locally{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </span>
       </div>
     );
   }
 
   return (
-    <div className="fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-xl bg-teal-700/95 backdrop-blur-md border border-teal-400/40 px-3.5 py-2 text-xs font-bold text-white shadow-xl">
+    <div className="fixed bottom-20 left-3 sm:left-4 z-40 max-w-[calc(100vw-88px)] flex items-center gap-2 rounded-xl bg-teal-700/95 backdrop-blur-md border border-teal-400/40 px-3 py-2 text-[11px] sm:text-xs font-bold text-white shadow-xl">
       <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
-      <span>Syncing {pendingCount} offline update{pendingCount > 1 ? 's' : ''} to cloud...</span>
+      <span className="truncate">Syncing {pendingCount} offline update{pendingCount > 1 ? 's' : ''}...</span>
     </div>
   );
 };

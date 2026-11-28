@@ -442,15 +442,15 @@ export const ExportReportsModal: React.FC<ExportReportsModalProps> = ({
         {/* ========================================================= */}
         {/* TOP SCREEN CONTROLS BAR (Hidden during print) */}
         {/* ========================================================= */}
-        <div className="p-4 sm:p-5 border-b border-slate-700 bg-slate-850 flex flex-wrap items-center justify-between gap-3 text-white no-print">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400">
+        <div className="p-3.5 sm:p-5 border-b border-slate-700 bg-slate-850 flex flex-wrap items-center justify-between gap-3 text-white no-print">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400 shrink-0">
               <Printer className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-black text-base text-white">Hospital PDF Reports &amp; Export Center</h3>
-                <span className="text-[11px] font-mono bg-teal-500/20 text-teal-300 px-2.5 py-0.5 rounded-full border border-teal-500/30 font-bold">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-black text-sm sm:text-base text-white">Hospital PDF Reports &amp; Export Center</h3>
+                <span className="text-[10px] sm:text-[11px] font-mono bg-teal-500/20 text-teal-300 px-2.5 py-0.5 rounded-full border border-teal-500/30 font-bold">
                   Print Utility Styled • Standard A4
                 </span>
               </div>
@@ -524,12 +524,12 @@ export const ExportReportsModal: React.FC<ExportReportsModalProps> = ({
         {/* ========================================================= */}
         {/* REPORT SELECTOR TABS & FILTER BAR (Hidden during print) */}
         {/* ========================================================= */}
-        <div className="p-4 bg-slate-900/95 border-b border-slate-800 space-y-3 no-print">
+        <div className="p-3 sm:p-4 bg-slate-900/95 border-b border-slate-800 space-y-3 no-print">
           {/* Main 3 Report Selectors */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap">
             <button
               onClick={() => setActiveReportType('attendance')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeReportType === 'attendance'
                   ? 'bg-teal-600 text-white shadow-md'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-750 hover:text-white border border-slate-700'
@@ -544,7 +544,7 @@ export const ExportReportsModal: React.FC<ExportReportsModalProps> = ({
 
             <button
               onClick={() => setActiveReportType('patients')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeReportType === 'patients'
                   ? 'bg-sky-600 text-white shadow-md'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-750 hover:text-white border border-slate-700'
@@ -559,7 +559,7 @@ export const ExportReportsModal: React.FC<ExportReportsModalProps> = ({
 
             <button
               onClick={() => setActiveReportType('financials')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeReportType === 'financials'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-750 hover:text-white border border-slate-700'
@@ -740,10 +740,10 @@ export const ExportReportsModal: React.FC<ExportReportsModalProps> = ({
         {/* ========================================================= */}
         {/* A4 PRINT PREVIEW CONTAINER */}
         {/* ========================================================= */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-950/70 flex justify-center print:p-0 print:overflow-visible print:bg-white">
+        <div className="flex-1 overflow-auto p-3 sm:p-8 bg-slate-950/70 flex justify-start md:justify-center print:p-0 print:overflow-visible print:bg-white">
           <div
             id="printable-export-report-content"
-            className="printable-export-report print-a4-sheet bg-white text-black p-8 sm:p-10 shadow-2xl relative w-full max-w-[210mm] min-h-[297mm] text-xs leading-relaxed"
+            className="printable-export-report print-a4-sheet bg-white text-black p-6 sm:p-10 shadow-2xl relative w-full min-w-[680px] sm:min-w-0 max-w-[210mm] min-h-[297mm] text-xs leading-relaxed"
             style={{
               fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
               color: '#0f172a',

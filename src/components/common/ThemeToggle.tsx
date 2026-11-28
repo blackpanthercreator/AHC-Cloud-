@@ -81,17 +81,17 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
         {theme === 'liquid' ? (
           <>
             <Droplets className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 animate-pulse shrink-0" />
-            {showLabel && <span>Windows 11 Liquid</span>}
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Windows 11 Liquid</span>}
           </>
         ) : theme === 'dark' ? (
           <>
             <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            {showLabel && <span>Night Mode</span>}
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Night Mode</span>}
           </>
         ) : (
           <>
             <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            {showLabel && <span>Day Mode</span>}
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Day Mode</span>}
           </>
         )}
       </button>

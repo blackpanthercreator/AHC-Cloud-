@@ -14,10 +14,10 @@ export function GeminiFloatingWidget({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
+    <div className="fixed bottom-20 right-3 sm:bottom-20 sm:right-6 z-40 flex flex-col items-end gap-2 no-print">
       {/* Expanded Quick Options Menu */}
       {isMenuOpen && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2.5 w-64 space-y-1.5 animate-in fade-in slide-in-from-bottom-3 duration-150">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2.5 w-64 max-w-[calc(100vw-24px)] space-y-1.5 animate-in fade-in slide-in-from-bottom-3 duration-150">
           <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-teal-600" />
