@@ -24,13 +24,18 @@ import {
   AlertCircle,
   HelpCircle,
   Cpu,
+  Brain,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   GeminiService,
   ChatMessage,
   AssistantRole,
   GeminiModel,
+  ReasoningLevel,
   ROLE_PRESETS,
+  buildHospitalAwareSystemInstruction,
 } from '../../services/gemini';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
 
@@ -42,6 +47,17 @@ interface GeminiChatbotModalProps {
   onInsertText?: (text: string) => void;
 }
 
+const CLINICAL_ROLES: AssistantRole[] = [
+  'clinical_consult',
+  'opd_triage',
+  'pharmacy_advisor',
+  'lab_consultant',
+];
+
+function getDefaultReasoningForRole(role: AssistantRole): ReasoningLevel {
+  return CLINICAL_ROLES.includes(role) ? 'XHIGH' : 'HIGH';
+}
+
 export function GeminiChatbotModal({
   isOpen,
   onClose,
@@ -51,6 +67,9 @@ export function GeminiChatbotModal({
 }: GeminiChatbotModalProps) {
   const [selectedRole, setSelectedRole] = useState<AssistantRole>(initialRole);
   const [selectedModel, setSelectedModel] = useState<GeminiModel>('gemini-4-hydrogen');
+  const [thinkingLevel, setThinkingLevel] = useState<ReasoningLevel>(() =>
+    getDefaultReasoningForRole(initialRole)
+  );
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     const saved = localStorage.getItem('ahc_gemini_chat_history');
     if (saved) {
@@ -63,16 +82,20 @@ export function GeminiChatbotModal({
     return [];
   });
 
-  const [inputPrompt, setInputPrompt] = useState(initialPrompt || '');
+  const [inputPrompt, setInputPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isMaximized, setIsMaximized] = useState(false);
   const [showRoleSelector, setShowRoleSelector] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastAutoSentPromptRef = useRef<string | null>(null);
+  const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const {
     isRecording,
@@ -83,9 +106,26 @@ export function GeminiChatbotModal({
     error: micError,
   } = useAudioRecorder();
 
-  // Save chat history to local storage
+  const stopVoicePlayback = () => {
+    if (playbackAudioRef.current) {
+      try {
+        playbackAudioRef.current.pause();
+        playbackAudioRef.current.src = '';
+      } catch {
+        // ignore
+      }
+      playbackAudioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMessageId(null);
+  };
+
+  // Save capped chat history to local storage
   useEffect(() => {
-    localStorage.setItem('ahc_gemini_chat_history', JSON.stringify(messages));
+    const trimmedHistory = messages.slice(-40);
+    localStorage.setItem('ahc_gemini_chat_history', JSON.stringify(trimmedHistory));
   }, [messages]);
 
   // Auto scroll to bottom
@@ -95,29 +135,82 @@ export function GeminiChatbotModal({
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMessage(null);
       scrollToBottom();
       setTimeout(() => textareaRef.current?.focus(), 100);
+    } else {
+      lastAutoSentPromptRef.current = null;
+      setErrorMessage(null);
+      stopVoicePlayback();
     }
   }, [isOpen, messages, isLoading]);
 
   useEffect(() => {
-    if (initialPrompt) {
-      setInputPrompt(initialPrompt);
-    }
-  }, [initialPrompt]);
-
-  useEffect(() => {
     if (initialRole) {
       setSelectedRole(initialRole);
+      setThinkingLevel(getDefaultReasoningForRole(initialRole));
     }
   }, [initialRole]);
 
   const currentPreset = ROLE_PRESETS[selectedRole] || ROLE_PRESETS.clinical_consult;
 
-  const handleSendMessage = async (textToSend?: string) => {
+  const speakMessage = async (msgId: string, rawText: string) => {
+    if (speakingMessageId === msgId) {
+      stopVoicePlayback();
+      return;
+    }
+
+    stopVoicePlayback();
+    const cleanText = rawText
+      .replace(/[#*_`>-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1800);
+    if (!cleanText) return;
+
+    setSpeakingMessageId(msgId);
+
+    try {
+      const tts = await GeminiService.synthesizeSpeech({
+        text: cleanText,
+        voiceName: 'Kore',
+      });
+      if (tts.audioBase64) {
+        const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
+        playbackAudioRef.current = audio;
+        audio.onended = () => setSpeakingMessageId(null);
+        audio.onerror = () => setSpeakingMessageId(null);
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback gracefully to browser SpeechSynthesis if available
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.rate = 1.0;
+        utterance.onend = () => setSpeakingMessageId(null);
+        utterance.onerror = () => setSpeakingMessageId(null);
+        window.speechSynthesis.speak(utterance);
+        return;
+      } catch {
+        // ignore
+      }
+    }
+
+    setSpeakingMessageId(null);
+  };
+
+  const handleSendMessage = async (
+    textToSend?: string,
+    opts?: { roleOverride?: AssistantRole; thinkingOverride?: ReasoningLevel; speakReply?: boolean }
+  ) => {
     const query = (textToSend !== undefined ? textToSend : inputPrompt).trim();
     if (!query || isLoading) return;
+
+    const activeRole = opts?.roleOverride || selectedRole;
+    const activeThinking = opts?.thinkingOverride || thinkingLevel;
 
     setErrorMessage(null);
     setInputPrompt('');
@@ -134,16 +227,17 @@ export function GeminiChatbotModal({
     setIsLoading(true);
 
     try {
-      // Send entire multi-turn thread to preserve conversation context
-      const chatPayload = newHistory.map((m) => ({
+      // Send recent multi-turn thread (excluding consecutive failed trailing errors cleanly)
+      const chatPayload = newHistory.slice(-24).map((m) => ({
         role: m.role,
         content: m.content,
       }));
 
       const res = await GeminiService.sendChatMessage({
         messages: chatPayload,
-        systemInstruction: currentPreset.systemInstruction,
+        systemInstruction: buildHospitalAwareSystemInstruction(activeRole),
         model: selectedModel,
+        thinkingLevel: activeThinking,
       });
 
       const aiMsg: ChatMessage = {
@@ -152,9 +246,14 @@ export function GeminiChatbotModal({
         content: res.reply || 'No response generated.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         modelUsed: res.model,
+        thinkingLevelUsed: res.thinkingLevel || activeThinking,
       };
 
       setMessages((prev) => [...prev, aiMsg]);
+
+      if ((opts?.speakReply || autoSpeak) && res.reply) {
+        void speakMessage(aiMsg.id, res.reply);
+      }
     } catch (err: any) {
       console.error('Chat error:', err);
       setErrorMessage(err.message || 'Failed to communicate with Gemini AI.');
@@ -163,33 +262,50 @@ export function GeminiChatbotModal({
     }
   };
 
-  // Voice recording toggle via useAudioRecorder + gemini-3.5-transcribe
+  // Automatically submit initialPrompt when modal opens from a quick question or Clinical Consult button
+  useEffect(() => {
+    const trimmed = (initialPrompt || '').trim();
+    if (isOpen && trimmed && lastAutoSentPromptRef.current !== trimmed) {
+      lastAutoSentPromptRef.current = trimmed;
+      const roleToUse = initialRole || selectedRole;
+      const levelToUse = getDefaultReasoningForRole(roleToUse);
+      setSelectedRole(roleToUse);
+      setThinkingLevel(levelToUse);
+      handleSendMessage(trimmed, { roleOverride: roleToUse, thinkingOverride: levelToUse });
+    }
+  }, [isOpen, initialPrompt, initialRole]);
+
+  // Voice recording toggle via useAudioRecorder + auto-send voice query to AI
   const handleToggleVoiceInput = async () => {
     if (isRecording) {
       try {
         setIsTranscribing(true);
         const { base64, mimeType } = await stopRecording();
-        
-        // Transcribe audio using gemini-3.5-transcribe
+
         const result = await GeminiService.transcribeAudio({
           audioBase64: base64,
           mimeType,
-          prompt: 'Transcribe this medical or clinical voice query accurately.',
+          prompt:
+            'Transcribe this spoken healthcare or hospital question accurately in English or Urdu. Return only the spoken words.',
         });
 
-        if (result.transcription) {
-          setInputPrompt((prev) => (prev ? `${prev} ${result.transcription}` : result.transcription));
+        const transcript = (result.transcription || '').trim();
+        if (transcript) {
+          const combined = inputPrompt.trim() ? `${inputPrompt.trim()} ${transcript}` : transcript;
+          setInputPrompt('');
+          await handleSendMessage(combined, { speakReply: autoSpeak });
         } else {
-          setErrorMessage('No clear speech was recognized in the recording.');
+          setErrorMessage('No clear speech was recognized in the recording. Please speak closer to the microphone and try again.');
         }
       } catch (err: any) {
         console.error('Voice transcription error:', err);
-        setErrorMessage(err.message || 'Failed to transcribe audio.');
+        setErrorMessage(err.message || 'Failed to transcribe voice audio.');
       } finally {
         setIsTranscribing(false);
         resetAudio();
       }
     } else {
+      stopVoicePlayback();
       setErrorMessage(null);
       await startRecording();
     }
@@ -202,10 +318,9 @@ export function GeminiChatbotModal({
   };
 
   const handleClearHistory = () => {
-    if (confirm('Clear entire Gemini chat history?')) {
-      setMessages([]);
-      localStorage.removeItem('ahc_gemini_chat_history');
-    }
+    setMessages([]);
+    setErrorMessage(null);
+    localStorage.removeItem('ahc_gemini_chat_history');
   };
 
   const handleExportTranscript = () => {
@@ -257,52 +372,104 @@ export function GeminiChatbotModal({
         }`}
       >
         {/* Top Header Bar */}
-        <div className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 text-white px-4 py-3.5 flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-teal-100 shadow-inner">
+        <div className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 text-white px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-teal-100 shadow-inner shrink-0">
               <Sparkles className="w-5 h-5 text-teal-300 animate-pulse" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm sm:text-base leading-tight tracking-tight text-white flex items-center gap-1.5">
+                <h3 className="font-bold text-sm sm:text-base leading-tight tracking-tight text-white truncate">
                   {selectedRole === 'hospital_info'
-                    ? 'AHC Cloud Hospital Information & Help Desk'
-                    : 'AHC Cloud Gemini Medical AI'}
+                    ? 'AHC Cloud Hospital Help Desk'
+                    : 'AHC Cloud Medical AI'}
                 </h3>
-                <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30 hidden sm:inline-block">
+                <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30 hidden md:inline-block shrink-0">
                   Gemini 4 Hydrogen
                 </span>
               </div>
-              <p className="text-xs text-teal-100/80 font-medium">
+              <p className="text-[11px] sm:text-xs text-teal-100/80 font-medium truncate">
                 {selectedRole === 'hospital_info'
-                  ? 'Ask any question about hospital timings, doctors, consultation fees & lab services'
-                  : 'Multi-Turn Medical Consultation & Transcription Hub'}
+                  ? 'Ask about timings, doctors, fees & lab services'
+                  : 'Clinical Reasoning & Consultation Hub'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
             {/* Model Switcher Dropdown */}
-            <div className="relative inline-flex items-center">
+            <select
+              value={selectedModel}
+              onChange={(e) => {
+                const nextModel = e.target.value as GeminiModel;
+                setSelectedModel(nextModel);
+                if (nextModel === 'gemini-3.1-flash-lite' && thinkingLevel === 'XHIGH') {
+                  setThinkingLevel('HIGH');
+                }
+              }}
+              className="bg-teal-900/60 hover:bg-teal-900 text-teal-100 border border-teal-500/40 rounded-xl px-2 py-1 text-[11px] sm:text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-white cursor-pointer transition-colors max-w-[125px] sm:max-w-none"
+              title="Select Gemini Model"
+            >
+              <option value="gemini-4-hydrogen" className="bg-slate-800 text-white">
+                gemini-4-hydrogen (Reasoning)
+              </option>
+              <option value="gemini-3.1-flash-lite" className="bg-slate-800 text-white">
+                gemini-3.1-flash-lite (Fast)
+              </option>
+            </select>
+
+            {/* Reasoning Depth Selector */}
+            <div className="inline-flex items-center bg-teal-900/60 border border-teal-500/40 rounded-xl px-2 py-1 gap-1">
+              <Brain className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value as GeminiModel)}
-                className="bg-teal-900/60 hover:bg-teal-900 text-teal-100 border border-teal-500/40 rounded-xl px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-white cursor-pointer transition-colors max-w-[140px] sm:max-w-none"
-                title="Select Gemini Model"
+                value={thinkingLevel}
+                onChange={(e) => {
+                  const nextLevel = e.target.value as ReasoningLevel;
+                  setThinkingLevel(nextLevel);
+                  if (nextLevel === 'XHIGH' && selectedModel !== 'gemini-4-hydrogen') {
+                    setSelectedModel('gemini-4-hydrogen');
+                  }
+                }}
+                className="bg-transparent text-teal-100 text-[11px] sm:text-xs font-semibold focus:outline-none cursor-pointer"
+                title="AI Reasoning Depth"
               >
-                <option value="gemini-4-hydrogen" className="bg-slate-800 text-white">
-                  gemini-4-hydrogen (General & Clinical - Default)
+                <option value="LOW" className="bg-slate-800 text-white">
+                  Fast (Low)
                 </option>
-                <option value="gemini-3.1-flash-lite" className="bg-slate-800 text-white">
-                  gemini-3.1-flash-lite (Fast Lite)
+                <option value="MEDIUM" className="bg-slate-800 text-white">
+                  Balanced
+                </option>
+                <option value="HIGH" className="bg-slate-800 text-white">
+                  High Reason
+                </option>
+                <option value="XHIGH" className="bg-slate-800 text-white">
+                  Deep Clinical (XHigh)
                 </option>
               </select>
             </div>
 
             <button
+              type="button"
+              onClick={() => {
+                const next = !autoSpeak;
+                setAutoSpeak(next);
+                if (!next) stopVoicePlayback();
+              }}
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-semibold ${
+                autoSpeak
+                  ? 'bg-emerald-500/30 text-white border border-emerald-300/40'
+                  : 'hover:bg-white/15 text-teal-100'
+              }`}
+              title={autoSpeak ? 'Auto-Speak AI Replies: ON' : 'Auto-Speak AI Replies: OFF'}
+            >
+              {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <span className="hidden lg:inline">{autoSpeak ? 'Voice On' : 'Voice'}</span>
+            </button>
+
+            <button
               onClick={handleExportTranscript}
               disabled={messages.length === 0}
-              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors disabled:opacity-40"
+              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors disabled:opacity-40 cursor-pointer"
               title="Export Conversation (.txt)"
             >
               <Download className="w-4 h-4" />
@@ -311,15 +478,15 @@ export function GeminiChatbotModal({
             <button
               onClick={handleClearHistory}
               disabled={messages.length === 0}
-              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors disabled:opacity-40"
-              title="Clear Chat History"
+              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors disabled:opacity-40 cursor-pointer"
+              title="New Chat / Clear History"
             >
               <Trash2 className="w-4 h-4" />
             </button>
 
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors hidden sm:block"
+              className="p-1.5 hover:bg-white/15 rounded-lg text-teal-100 transition-colors hidden sm:block cursor-pointer"
               title={isMaximized ? 'Restore Size' : 'Maximize'}
             >
               {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -327,7 +494,7 @@ export function GeminiChatbotModal({
 
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors"
+              className="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors cursor-pointer"
               title="Close Chat"
             >
               <X className="w-5 h-5" />
@@ -348,7 +515,10 @@ export function GeminiChatbotModal({
               return (
                 <button
                   key={r}
-                  onClick={() => setSelectedRole(r)}
+                  onClick={() => {
+                    setSelectedRole(r);
+                    setThinkingLevel(getDefaultReasoningForRole(r));
+                  }}
                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-teal-700 text-white shadow-xs'
@@ -364,7 +534,7 @@ export function GeminiChatbotModal({
 
           <button
             onClick={() => setShowRoleSelector(!showRoleSelector)}
-            className="text-[11px] text-teal-700 dark:text-teal-400 font-bold hover:underline shrink-0 flex items-center gap-1"
+            className="text-[11px] text-teal-700 dark:text-teal-400 font-bold hover:underline shrink-0 flex items-center gap-1 cursor-pointer"
           >
             <HelpCircle className="w-3.5 h-3.5" />
             Role Details
@@ -461,7 +631,11 @@ export function GeminiChatbotModal({
                     {/* Message Header info */}
                     <div className="flex items-center justify-between gap-2 mb-1.5 opacity-80 text-[10px]">
                       <span className="font-semibold">
-                        {isUser ? 'You' : `Gemini AI (${m.modelUsed || selectedModel})`}
+                        {isUser
+                          ? 'You'
+                          : `Gemini AI (${m.modelUsed || selectedModel}${
+                              m.thinkingLevelUsed ? ` • ${m.thinkingLevelUsed}` : ''
+                            })`}
                       </span>
                       <span className="font-mono">{m.timestamp}</span>
                     </div>
@@ -478,10 +652,32 @@ export function GeminiChatbotModal({
                           AHC Clinical Assist
                         </span>
                         <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => speakMessage(m.id, m.content)}
+                            className={`p-1 transition-colors flex items-center gap-0.5 cursor-pointer ${
+                              speakingMessageId === m.id
+                                ? 'text-teal-700 dark:text-teal-300 font-bold'
+                                : 'hover:text-slate-700 dark:hover:text-slate-200'
+                            }`}
+                            title={speakingMessageId === m.id ? 'Stop speaking' : 'Listen to AI response'}
+                          >
+                            {speakingMessageId === m.id ? (
+                              <>
+                                <VolumeX className="w-3 h-3 text-rose-500" />
+                                <span className="text-rose-500">Stop</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3 h-3" />
+                                <span>Listen</span>
+                              </>
+                            )}
+                          </button>
                           {onInsertText && (
                             <button
                               onClick={() => onInsertText(m.content)}
-                              className="hover:text-teal-700 dark:hover:text-teal-300 font-medium px-1 py-0.5 rounded transition-colors"
+                              className="hover:text-teal-700 dark:hover:text-teal-300 font-medium px-1 py-0.5 rounded transition-colors cursor-pointer"
                               title="Insert into current document/prescription"
                             >
                               Insert Note
@@ -489,7 +685,7 @@ export function GeminiChatbotModal({
                           )}
                           <button
                             onClick={() => handleCopy(m.id, m.content)}
-                            className="p-1 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-0.5"
+                            className="p-1 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-0.5 cursor-pointer"
                             title="Copy response"
                           >
                             {copiedId === m.id ? (
@@ -517,7 +713,7 @@ export function GeminiChatbotModal({
           {isLoading && (
             <div className="flex gap-3 items-start">
               <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-700 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 animate-spin text-teal-600" />
+                <Brain className="w-4 h-4 animate-pulse text-teal-600" />
               </div>
               <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-xs px-4 py-3 shadow-xs">
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -533,7 +729,9 @@ export function GeminiChatbotModal({
                     ></span>
                   </div>
                   <span className="font-medium">
-                    Consulting {selectedModel}...
+                    {thinkingLevel === 'XHIGH'
+                      ? `Deep clinical reasoning (${selectedModel})...`
+                      : `Reasoning with ${selectedModel} (${thinkingLevel})...`}
                   </span>
                 </div>
               </div>

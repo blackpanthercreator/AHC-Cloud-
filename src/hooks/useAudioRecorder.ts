@@ -24,6 +24,7 @@ export function useAudioRecorder() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const mimeTypeRef = useRef<string>('audio/webm');
   const timerRef = useRef<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -44,7 +45,7 @@ export function useAudioRecorder() {
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       try {
         audioContextRef.current.close();
-      } catch (e) {
+      } catch {
         // ignore
       }
       audioContextRef.current = null;
@@ -114,22 +115,26 @@ export function useAudioRecorder() {
 
       streamRef.current = stream;
 
-      // Select best supported mimeType
-      let selectedMime = 'audio/webm';
-      if (typeof MediaRecorder.isTypeSupported === 'function') {
-        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-          selectedMime = 'audio/webm;codecs=opus';
-        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
-          selectedMime = 'audio/webm';
-        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-          selectedMime = 'audio/mp4';
-        } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
-          selectedMime = 'audio/ogg';
-        }
+      // Select best supported mimeType safely (undefined lets browser pick native format on Safari/iOS)
+      let selectedMime: string | undefined;
+      if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+        const candidates = [
+          'audio/webm;codecs=opus',
+          'audio/webm',
+          'audio/mp4',
+          'audio/ogg;codecs=opus',
+          'audio/ogg',
+        ];
+        selectedMime = candidates.find((type) => MediaRecorder.isTypeSupported(type));
       }
-      setMimeType(selectedMime);
 
-      const recorder = new MediaRecorder(stream, { mimeType: selectedMime });
+      const recorder = selectedMime
+        ? new MediaRecorder(stream, { mimeType: selectedMime })
+        : new MediaRecorder(stream);
+
+      const resolvedMime = recorder.mimeType || selectedMime || 'audio/webm';
+      mimeTypeRef.current = resolvedMime;
+      setMimeType(resolvedMime);
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -139,16 +144,21 @@ export function useAudioRecorder() {
       };
 
       recorder.onstop = () => {
-        const fullBlob = new Blob(chunksRef.current, { type: selectedMime });
+        const finalMime = recorder.mimeType || mimeTypeRef.current || 'audio/webm';
+        mimeTypeRef.current = finalMime;
+        setMimeType(finalMime);
+
+        const fullBlob = new Blob(chunksRef.current, { type: finalMime });
         setAudioBlob(fullBlob);
 
-        // Convert Blob to base64
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const res = reader.result as string;
-          setAudioBase64(res);
-        };
-        reader.readAsDataURL(fullBlob);
+        if (fullBlob.size > 0) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const res = reader.result as string;
+            setAudioBase64(res);
+          };
+          reader.readAsDataURL(fullBlob);
+        }
 
         // Stop all audio tracks
         if (streamRef.current) {
@@ -176,7 +186,7 @@ export function useAudioRecorder() {
       console.error('Microphone recording error:', err);
       let msg = 'Failed to access microphone.';
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        msg = 'Microphone permission was denied. Please allow microphone access in your browser.';
+        msg = 'Microphone permission was denied. Please allow microphone access in your browser settings.';
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         msg = 'No microphone device was detected on your system.';
       } else if (err.message) {
@@ -201,11 +211,16 @@ export function useAudioRecorder() {
       recorder.addEventListener(
         'stop',
         () => {
-          const fullBlob = new Blob(chunksRef.current, { type: mimeType });
+          const finalMime = recorder.mimeType || mimeTypeRef.current || 'audio/webm';
+          const fullBlob = new Blob(chunksRef.current, { type: finalMime });
+          if (fullBlob.size < 32) {
+            reject(new Error('No audio was captured. Please speak clearly for at least 1 second and try again.'));
+            return;
+          }
           const reader = new FileReader();
           reader.onloadend = () => {
             const b64 = reader.result as string;
-            resolve({ blob: fullBlob, base64: b64, mimeType });
+            resolve({ blob: fullBlob, base64: b64, mimeType: finalMime });
           };
           reader.onerror = () => reject(new Error('Failed to read recorded audio'));
           reader.readAsDataURL(fullBlob);
@@ -213,9 +228,16 @@ export function useAudioRecorder() {
         { once: true }
       );
 
+      try {
+        if (recorder.state === 'recording') {
+          recorder.requestData();
+        }
+      } catch {
+        // Ignore if browser does not support requestData while stopping
+      }
       recorder.stop();
     });
-  }, [mimeType]);
+  }, []);
 
   const pauseRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {

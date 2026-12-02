@@ -1,4 +1,7 @@
+import { store } from './store';
+
 export type GeminiModel = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+export type ReasoningLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH';
 
 export interface ChatMessage {
   id: string;
@@ -6,6 +9,7 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   modelUsed?: string;
+  thinkingLevelUsed?: ReasoningLevel;
 }
 
 export type AssistantRole =
@@ -188,6 +192,58 @@ Communication Guidelines:
   },
 };
 
+/**
+ * Build a role-tailored system instruction enriched with live non-sensitive
+ * hospital directory details (active doctors, departments, fees, and stock catalog).
+ * Never injects passwords, usernames, phone credentials, or patient PII.
+ */
+export function buildHospitalAwareSystemInstruction(role: AssistantRole): string {
+  const preset = ROLE_PRESETS[role] || ROLE_PRESETS.hospital_info;
+
+  try {
+    const settings = store.getSettings();
+    const doctors = store
+      .getStaff()
+      .filter((s) => s.role === 'doctor')
+      .map((d) => `- ${d.name} (${d.department || 'General Medicine'}${d.specialty ? ` — ${d.specialty}` : ''})`)
+      .join('\n');
+
+    const parts: string[] = [
+      preset.systemInstruction,
+      `\nReasoning & Accuracy Mandate:\n- Think carefully step-by-step before answering. Weigh differential diagnoses, drug interactions, contraindications, red flags, and operational context systematically.\n- Present clear, structured clinical/hospital answers with rationale so doctors, staff, and patients can see the reasoning behind your guidance.`,
+      `\nLive AHC Cloud Directory Snapshot:\n- Hospital: ${settings.hospitalName} (${settings.tagline})\n- Address: ${settings.address}\n- Contact: ${settings.phone} | Emergency: ${settings.emergencyContact}\n- Standard OPD Consultation Fee: Rs. ${settings.defaultConsultationFee}`,
+    ];
+
+    if (doctors) {
+      parts.push(`Active Registered Doctors:\n${doctors}`);
+    }
+
+    if (role === 'pharmacy_advisor' || role === 'clinical_consult') {
+      const availableMeds = store
+        .getMedicines()
+        .filter((m) => m.quantity > 0)
+        .slice(0, 30)
+        .map((m) => `${m.name}${m.category ? ` (${m.category})` : ''}`);
+      if (availableMeds.length > 0) {
+        parts.push(`In-Stock Pharmacy Formulary Sample:\n${availableMeds.join(', ')}`);
+      }
+    }
+
+    if (role === 'opd_triage' || role === 'hospital_admin') {
+      const tokens = store.getTokens();
+      const waitingCount = tokens.filter((t) => t.queueStatus === 'waiting').length;
+      const inConsultCount = tokens.filter((t) => t.queueStatus === 'in_consultation').length;
+      parts.push(
+        `Current OPD Queue Load (Aggregate Only): ${waitingCount} waiting, ${inConsultCount} currently in consultation.`
+      );
+    }
+
+    return parts.join('\n\n');
+  } catch {
+    return preset.systemInstruction;
+  }
+}
+
 export class GeminiService {
   /**
    * Send a multi-turn chat message to the server-side Gemini API
@@ -196,14 +252,29 @@ export class GeminiService {
     messages: Array<{ role: 'user' | 'model'; content: string }>;
     systemInstruction?: string;
     model?: GeminiModel;
-  }): Promise<{ reply: string; model: string; switched?: boolean }> {
-    const res = await fetch('/api/gemini/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(params),
-    });
+    thinkingLevel?: ReasoningLevel;
+  }): Promise<{ reply: string; model: string; thinkingLevel?: ReasoningLevel; switched?: boolean }> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 45000);
+
+    let res: Response;
+    try {
+      res = await fetch('/api/gemini/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(params),
+        signal: controller.signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error('The AI request took too long to respond. Please try again or switch to Balanced/Fast reasoning.');
+      }
+      throw new Error('Network error reaching AHC Cloud AI server. Please check your connection and try again.');
+    } finally {
+      window.clearTimeout(timer);
+    }
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -214,24 +285,38 @@ export class GeminiService {
   }
 
   /**
-   * Transcribe audio using gemini-3.5-transcribe via server-side API
+   * Transcribe audio via server-side API (gemini-3.5-transcribe with multimodal fallback)
    */
   static async transcribeAudio(params: {
     audioBase64: string;
     mimeType?: string;
     prompt?: string;
   }): Promise<{ transcription: string; model: string }> {
-    const res = await fetch('/api/gemini/transcribe', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        audioData: params.audioBase64,
-        mimeType: params.mimeType || 'audio/webm',
-        prompt: params.prompt,
-      }),
-    });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 35000);
+
+    let res: Response;
+    try {
+      res = await fetch('/api/gemini/transcribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          audioData: params.audioBase64,
+          mimeType: params.mimeType || 'audio/webm',
+          prompt: params.prompt,
+        }),
+        signal: controller.signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error('Voice transcription timed out. Please try a shorter recording.');
+      }
+      throw new Error('Network error during audio transcription. Please check your connection.');
+    } finally {
+      window.clearTimeout(timer);
+    }
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -239,5 +324,36 @@ export class GeminiService {
     }
 
     return await res.json();
+  }
+
+  /**
+   * Synthesize spoken audio (WAV base64) from text via server-side TTS
+   */
+  static async synthesizeSpeech(params: {
+    text: string;
+    voiceName?: string;
+  }): Promise<{ audioBase64: string; mimeType: string; model: string }> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 25000);
+
+    try {
+      const res = await fetch('/api/gemini/tts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(params),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Speech synthesis failed with status ${res.status}`);
+      }
+
+      return await res.json();
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 }

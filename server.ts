@@ -4,7 +4,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 dotenv.config();
 
@@ -312,8 +312,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     });
   }
 
-  // 4. Inspect Body Text (ignoring large base64 audio parts to avoid overhead)
-  if (req.body && typeof req.body === 'object') {
+  // 4. Inspect Body Text (ignoring large base64 audio/photo parts and natural-language AI prompt fields)
+  if (req.body && typeof req.body === 'object' && !req.path.startsWith('/api/gemini/')) {
     for (const [key, val] of Object.entries(req.body)) {
       if (key === 'audioData' || key === 'photoUrl') continue;
       if (typeof val === 'string') {
@@ -439,6 +439,17 @@ app.post('/api/security/test-probe', (req: Request, res: Response) => {
 const apiKey = process.env.GEMINI_API_KEY || '';
 const ai = new GoogleGenAI({
   apiKey,
+  apiVersion: 'v1beta',
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
+
+// Secondary default client fallback in case any model resolves via default API version
+const aiDefault = new GoogleGenAI({
+  apiKey,
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
@@ -453,6 +464,23 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function resolveChatModel(requested?: string): string {
   if (requested === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
   return 'gemini-4-hydrogen';
+}
+
+// Resolve ThinkingLevel safely per model (XHIGH is only supported on gemini-4-hydrogen; MINIMAL is never sent to gemini-4-hydrogen)
+function resolveThinkingLevel(candidateModel: string, requested?: string): ThinkingLevel {
+  const upper = typeof requested === 'string' ? requested.toUpperCase() : 'HIGH';
+
+  if (candidateModel === 'gemini-4-hydrogen') {
+    if (upper === 'XHIGH') return ThinkingLevel.XHIGH;
+    if (upper === 'MEDIUM') return ThinkingLevel.MEDIUM;
+    if (upper === 'LOW') return ThinkingLevel.LOW;
+    return ThinkingLevel.HIGH;
+  }
+
+  // gemini-3.1-flash-lite supports LOW, MEDIUM, HIGH (not XHIGH)
+  if (upper === 'LOW') return ThinkingLevel.LOW;
+  if (upper === 'MEDIUM') return ThinkingLevel.MEDIUM;
+  return ThinkingLevel.HIGH;
 }
 
 // Sanitize multi-turn messages so contents always start with 'user' and alternate roles cleanly
@@ -479,8 +507,36 @@ function buildSanitizedContents(messages: Array<{ role: string; content: string 
   return sanitized;
 }
 
+// Extract text cleanly from GenerateContentResponse including audioTranscription or part text
+function extractTextFromResponse(response: any): string {
+  if (!response) return '';
+  if (typeof response.text === 'string' && response.text.trim()) {
+    return response.text.trim();
+  }
+  const parts = response.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) {
+    let combined = '';
+    for (const part of parts) {
+      if (part?.audioTranscription?.text) {
+        combined += (combined ? ' ' : '') + part.audioTranscription.text;
+      } else if (typeof part?.text === 'string') {
+        combined += (combined ? ' ' : '') + part.text;
+      }
+    }
+    return combined.trim();
+  }
+  return '';
+}
+
 // Extract readable error details from SDK exceptions
 function parseGeminiError(err: any): { status: number; message: string } {
+  if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+    return {
+      status: 504,
+      message: 'AI reasoning timed out while waiting for a response. Please retry or switch to Standard/Low reasoning.',
+    };
+  }
+
   const rawMessage = typeof err?.message === 'string' ? err.message : String(err || 'Gemini API error');
   let status = Number(err?.status || err?.code || 500);
   let message = rawMessage;
@@ -520,14 +576,15 @@ app.get('/api/gemini/health', (_req, res) => {
       defaultChat: 'gemini-4-hydrogen',
       fastChat: 'gemini-3.1-flash-lite',
       transcribe: 'gemini-3.5-transcribe',
+      tts: 'gemini-3.8-flash-lite-tts',
     },
   });
 });
 
-// Multi-turn Gemini Chat endpoint with rate limiter protection
+// Multi-turn Gemini Chat endpoint with rate limiter protection & ThinkingLevel reasoning
 app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) => {
   try {
-    const { messages, systemInstruction, model } = req.body;
+    const { messages, systemInstruction, model, thinkingLevel } = req.body;
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'Messages array is required.' });
@@ -545,44 +602,73 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
     }
 
     const preferredModel = resolveChatModel(model);
-    const fallbackChain =
+    // Fast-fail across distinct models so transient 503/latency on primary model switches swiftly without 60s stalls
+    const attempts: Array<{ client: GoogleGenAI; model: string }> =
       preferredModel === 'gemini-4-hydrogen'
-        ? ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen']
-        : ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
-
-    const config: Record<string, any> = {};
-    if (typeof systemInstruction === 'string' && systemInstruction.trim()) {
-      config.systemInstruction = systemInstruction.trim();
-    }
+        ? [
+            { client: ai, model: 'gemini-4-hydrogen' },
+            { client: ai, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-4-hydrogen' },
+          ]
+        : [
+            { client: ai, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+            { client: ai, model: 'gemini-4-hydrogen' },
+          ];
 
     let replyText = '';
     let actualModel = preferredModel;
+    let effectiveThinkingLevel: ThinkingLevel = resolveThinkingLevel(preferredModel, thinkingLevel);
     let switched = false;
     let lastErr: any = null;
 
-    for (let i = 0; i < fallbackChain.length; i++) {
-      const candidateModel = fallbackChain[i];
+    for (let i = 0; i < attempts.length; i++) {
+      const { client, model: candidateModel } = attempts[i];
       if (i > 0) {
-        await delay(500 * i);
+        const jitter = Math.floor(Math.random() * 150);
+        await delay(300 * i + jitter);
+      }
+
+      const candidateThinking = resolveThinkingLevel(candidateModel, thinkingLevel);
+      const timeoutMs =
+        candidateModel === 'gemini-4-hydrogen'
+          ? candidateThinking === ThinkingLevel.XHIGH
+            ? 22000
+            : 14000
+          : 15000;
+
+      const candidateConfig: Record<string, any> = {
+        thinkingConfig: {
+          thinkingLevel: candidateThinking,
+        },
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      };
+      if (typeof systemInstruction === 'string' && systemInstruction.trim()) {
+        candidateConfig.systemInstruction = systemInstruction.trim();
       }
 
       try {
-        const response = await ai.models.generateContent({
+        const response = await client.models.generateContent({
           model: candidateModel,
           contents,
-          config,
+          config: candidateConfig,
         });
-        replyText = (response.text || '').trim();
+        replyText = extractTextFromResponse(response);
         actualModel = candidateModel;
+        effectiveThinkingLevel = candidateThinking;
         switched = candidateModel !== preferredModel;
         if (replyText) {
           break;
         }
       } catch (err: any) {
         lastErr = err;
-        console.warn(`[Gemini API] Attempt ${i + 1} with ${candidateModel} failed:`, err?.message || err);
+        console.warn(
+          `[Gemini API] Attempt ${i + 1} with ${candidateModel} (${candidateThinking}) failed:`,
+          err?.message || err
+        );
         const parsed = parseGeminiError(err);
-        // Do not retry non-recoverable auth/bad-request errors
+        // Stop immediately on credential/bad-request errors (but continue on 404/503/504/429 to try fallback model/version)
         if (parsed.status === 400 || parsed.status === 401 || parsed.status === 403) {
           break;
         }
@@ -597,6 +683,7 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
     return res.json({
       reply: replyText || 'I am sorry, I could not generate a response right now. Please try rephrasing your question.',
       model: actualModel,
+      thinkingLevel: effectiveThinkingLevel,
       switched,
     });
   } catch (error: any) {
@@ -608,12 +695,12 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
   }
 });
 
-// Audio Transcription endpoint using gemini-3.5-transcribe
+// Audio Transcription endpoint with resilient fallback across supported multimodal models
 app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req, res) => {
   try {
     const { audioData, mimeType, prompt } = req.body;
 
-    if (!audioData) {
+    if (!audioData || typeof audioData !== 'string') {
       return res.status(400).json({ error: 'Audio data is required.' });
     }
 
@@ -629,10 +716,19 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
     }
     cleanBase64 = cleanBase64.replace(/\s+/g, '');
 
+    if (!cleanBase64 || cleanBase64.length < 16) {
+      return res.status(400).json({
+        error: 'Recorded audio clip is empty or too short. Please record at least 1 second of audio.',
+      });
+    }
+
     let resolvedMime = mimeType || 'audio/webm';
     if (resolvedMime.includes(';')) {
       resolvedMime = resolvedMime.split(';')[0].trim();
     }
+    // Map browser-reported container quirks to standard MIME types
+    if (resolvedMime === 'audio/x-m4a') resolvedMime = 'audio/mp4';
+    if (resolvedMime === 'audio/x-wav') resolvedMime = 'audio/wav';
 
     const audioPart = {
       inlineData: {
@@ -643,45 +739,57 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
 
     const instructionPrompt =
       prompt ||
-      'Transcribe this audio recording accurately word-for-word. If medical terminology, medicine names, dosages, clinical symptoms, or Urdu/English terms are spoken, format them accurately with standard clinical terminology.';
+      'Transcribe this audio recording accurately word-for-word. If medical terminology, medicine names, dosages, clinical symptoms, or Urdu/English terms are spoken, format them accurately with standard clinical terminology. If the audio is silent or unintelligible, return an empty string.';
+
+    const transcribeAttempts: Array<{ client: GoogleGenAI; model: string }> = [
+      { client: ai, model: 'gemini-3.5-transcribe' },
+      { client: aiDefault, model: 'gemini-3.5-transcribe' },
+      { client: ai, model: 'gemini-4-hydrogen' },
+      { client: ai, model: 'gemini-3.1-flash-lite' },
+      { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+    ];
 
     let transcription = '';
     let usedModel = 'gemini-3.5-transcribe';
+    let lastErr: any = null;
+    let succeeded = false;
 
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-transcribe',
-        contents: {
-          parts: [audioPart, { text: instructionPrompt }],
-        },
-      });
-
-      if (response.text) {
-        transcription = response.text;
-      } else if (response.candidates?.[0]?.content?.parts) {
-        for (const part of response.candidates[0].content.parts) {
-          if ((part as any).audioTranscription?.text) {
-            transcription += (transcription ? ' ' : '') + (part as any).audioTranscription.text;
-          } else if (part.text) {
-            transcription += (transcription ? ' ' : '') + part.text;
-          }
-        }
+    for (let i = 0; i < transcribeAttempts.length; i++) {
+      const { client, model: candidateModel } = transcribeAttempts[i];
+      if (i > 0) {
+        await delay(250);
       }
-    } catch (primaryErr: any) {
-      console.warn('[Gemini Transcribe primary model failed, attempting fallback]:', primaryErr?.message);
+
       try {
-        usedModel = 'gemini-4-hydrogen';
-        const fallbackResponse = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+        const response = await client.models.generateContent({
+          model: candidateModel,
           contents: {
             parts: [audioPart, { text: instructionPrompt }],
           },
+          config: {
+            abortSignal: AbortSignal.timeout(20000),
+          },
         });
-        transcription = fallbackResponse.text || '';
-      } catch (fallbackErr: any) {
-        console.error('[Gemini Transcribe fallback failed]:', fallbackErr?.message);
-        throw primaryErr;
+
+        transcription = extractTextFromResponse(response);
+        usedModel = candidateModel;
+        succeeded = true;
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`[Gemini Transcribe] Attempt ${i + 1} (${candidateModel}) failed:`, err?.message || err);
+        const parsed = parseGeminiError(err);
+        if (parsed.status === 401 || parsed.status === 403) {
+          break;
+        }
       }
+    }
+
+    if (!succeeded && lastErr) {
+      const parsed = parseGeminiError(lastErr);
+      return res.status(parsed.status).json({
+        error: parsed.message || 'Failed to transcribe audio.',
+      });
     }
 
     return res.json({
@@ -693,6 +801,80 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
     const parsed = parseGeminiError(error);
     return res.status(parsed.status).json({
       error: parsed.message || 'Failed to transcribe audio with Gemini 3.5.',
+    });
+  }
+});
+
+// Text-to-Speech endpoint using gemini-3.8-flash-lite-tts (returns WAV base64)
+app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) => {
+  try {
+    const { text, voiceName } = req.body;
+
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ error: 'Text is required for speech synthesis.' });
+    }
+
+    if (!apiKey) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+    }
+
+    const cleanText = text.trim().slice(0, 2500);
+    const selectedVoice = typeof voiceName === 'string' && voiceName.trim() ? voiceName.trim() : 'Kore';
+
+    let base64Audio = '';
+    let lastErr: any = null;
+
+    for (const client of [ai, aiDefault]) {
+      try {
+        const response = await client.models.generateContent({
+          model: 'gemini-3.8-flash-lite-tts',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: cleanText,
+                  speechMetadata: {
+                    style: 'Clear, calm, empathetic medical assistant',
+                  },
+                },
+              ],
+            },
+          ],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: selectedVoice },
+              },
+            },
+            abortSignal: AbortSignal.timeout(20000),
+          },
+        });
+
+        base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || '';
+        if (base64Audio) break;
+      } catch (err: any) {
+        lastErr = err;
+        console.warn('[Gemini TTS] Attempt failed:', err?.message || err);
+      }
+    }
+
+    if (!base64Audio) {
+      const parsed = parseGeminiError(lastErr || new Error('TTS returned empty audio'));
+      return res.status(parsed.status).json({ error: parsed.message });
+    }
+
+    return res.json({
+      audioBase64: base64Audio,
+      mimeType: 'audio/wav',
+      model: 'gemini-3.8-flash-lite-tts',
+    });
+  } catch (error: any) {
+    console.error('[Gemini TTS Error]:', error);
+    const parsed = parseGeminiError(error);
+    return res.status(parsed.status).json({
+      error: parsed.message || 'Failed to generate speech audio.',
     });
   }
 });

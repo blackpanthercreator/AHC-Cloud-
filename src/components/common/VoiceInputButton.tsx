@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Mic, MicOff, Sparkles, StopCircle, Loader2 } from 'lucide-react';
 import { store } from '../../services/store';
 import { GeminiService } from '../../services/gemini';
@@ -46,6 +46,22 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
   const chunksRef = useRef<Blob[]>([]);
   const mimeTypeRef = useRef<string>('audio/webm');
 
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
+
   const startRecording = async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -62,17 +78,23 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
       });
       streamRef.current = stream;
 
-      let mime = 'audio/webm';
-      if (typeof MediaRecorder.isTypeSupported === 'function') {
-        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-          mime = 'audio/webm;codecs=opus';
-        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-          mime = 'audio/mp4';
-        }
+      let selectedMime: string | undefined;
+      if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+        const candidates = [
+          'audio/webm;codecs=opus',
+          'audio/webm',
+          'audio/mp4',
+          'audio/ogg;codecs=opus',
+          'audio/ogg',
+        ];
+        selectedMime = candidates.find((type) => MediaRecorder.isTypeSupported(type));
       }
-      mimeTypeRef.current = mime;
 
-      const recorder = new MediaRecorder(stream, { mimeType: mime });
+      const recorder = selectedMime
+        ? new MediaRecorder(stream, { mimeType: selectedMime })
+        : new MediaRecorder(stream);
+
+      mimeTypeRef.current = recorder.mimeType || selectedMime || 'audio/webm';
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -86,7 +108,7 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
 
       store.addToast(
         'Voice Dictation Active',
-        'Recording audio for Gemini 3.5 Transcribe. Click again when finished speaking.',
+        'Recording audio. Click again when finished speaking.',
         'info',
         'Dictation'
       );
@@ -95,6 +117,8 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
       let msg = 'Failed to access microphone.';
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         msg = 'Microphone permission was denied. Please allow microphone access in your browser.';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        msg = 'No microphone device was detected on your system.';
       } else if (err.message) {
         msg = err.message;
       }
@@ -118,7 +142,13 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
         recorder.addEventListener(
           'stop',
           () => {
-            const blob = new Blob(chunksRef.current, { type: mimeTypeRef.current });
+            const finalMime = recorder.mimeType || mimeTypeRef.current || 'audio/webm';
+            mimeTypeRef.current = finalMime;
+            const blob = new Blob(chunksRef.current, { type: finalMime });
+            if (blob.size < 32) {
+              reject(new Error('No audio was captured. Please speak clearly for at least 1 second.'));
+              return;
+            }
             const reader = new FileReader();
             reader.onloadend = () => resolve(reader.result as string);
             reader.onerror = () => reject(new Error('Failed to read audio blob'));
@@ -127,6 +157,13 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
           { once: true }
         );
 
+        try {
+          if (recorder.state === 'recording') {
+            recorder.requestData();
+          }
+        } catch {
+          // ignore
+        }
         recorder.stop();
         if (streamRef.current) {
           streamRef.current.getTracks().forEach((track) => track.stop());
@@ -134,7 +171,6 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
         }
       });
 
-      // Call Gemini 3.5 Transcribe API
       const result = await GeminiService.transcribeAudio({
         audioBase64: base64Audio,
         mimeType: mimeTypeRef.current,
@@ -165,7 +201,7 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
       console.error('Transcription error:', err);
       store.addToast(
         'Transcription Error',
-        err.message || 'Failed to transcribe audio with Gemini 3.5.',
+        err.message || 'Failed to transcribe audio.',
         'warning',
         'Dictation'
       );

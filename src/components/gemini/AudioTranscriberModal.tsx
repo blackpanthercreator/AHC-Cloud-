@@ -273,12 +273,21 @@ export function AudioTranscriberModal({
     }
   };
 
-  const audioSrc =
-    activeTab === 'mic' && audioBlob
-      ? URL.createObjectURL(audioBlob)
-      : uploadedFile
-      ? URL.createObjectURL(uploadedFile)
-      : null;
+  const [audioSrc, setAudioSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    const target: Blob | File | null =
+      activeTab === 'mic' && audioBlob ? audioBlob : activeTab === 'upload' && uploadedFile ? uploadedFile : null;
+    if (!target) {
+      setAudioSrc(null);
+      return;
+    }
+    const url = URL.createObjectURL(target);
+    setAudioSrc(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [activeTab, audioBlob, uploadedFile]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">

@@ -182,7 +182,7 @@ export default function App() {
   useEffect(() => {
     const handleOpenChat = (e: any) => {
       if (e.detail?.role) setGeminiChatRole(e.detail.role);
-      if (e.detail?.prompt) setGeminiChatPrompt(e.detail.prompt);
+      setGeminiChatPrompt(typeof e.detail?.prompt === 'string' ? e.detail.prompt : '');
       setIsGeminiChatOpen(true);
     };
 
@@ -848,6 +848,7 @@ export default function App() {
         isOpen={isGeminiTranscribeOpen}
         onClose={() => setIsGeminiTranscribeOpen(false)}
         onOpenChatWithText={(text) => {
+          setGeminiChatRole('clinical_consult');
           setGeminiChatPrompt(text);
           setIsGeminiChatOpen(true);
         }}
