@@ -255,7 +255,7 @@ export class GeminiService {
     thinkingLevel?: ReasoningLevel;
   }): Promise<{ reply: string; model: string; thinkingLevel?: ReasoningLevel; switched?: boolean }> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 65000);
+    const timer = window.setTimeout(() => controller.abort(), 45000);
 
     let res: Response;
     try {
@@ -278,11 +278,6 @@ export class GeminiService {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      if (res.status === 404 && !err.error) {
-        throw new Error(
-          'AI backend endpoint (/api/gemini/chat) returned 404 on this live link. Please re-share/republish the app so the full-stack server updates, then hard-refresh the page.'
-        );
-      }
       throw new Error(err.error || `Gemini Chat failed with status ${res.status}`);
     }
 
@@ -325,11 +320,6 @@ export class GeminiService {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      if (res.status === 404 && !err.error) {
-        throw new Error(
-          'Voice transcription endpoint (/api/gemini/transcribe) returned 404 on this live link. Please re-share/republish the app and hard-refresh the page.'
-        );
-      }
       throw new Error(err.error || `Transcription failed with status ${res.status}`);
     }
 
@@ -358,11 +348,6 @@ export class GeminiService {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (res.status === 404 && !err.error) {
-          throw new Error(
-            'Speech endpoint (/api/gemini/tts) returned 404 on this live link. Please re-share/republish the app and hard-refresh.'
-          );
-        }
         throw new Error(err.error || `Speech synthesis failed with status ${res.status}`);
       }
 

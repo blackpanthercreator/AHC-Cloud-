@@ -55,7 +55,7 @@ const CLINICAL_ROLES: AssistantRole[] = [
 ];
 
 function getDefaultReasoningForRole(role: AssistantRole): ReasoningLevel {
-  return CLINICAL_ROLES.includes(role) ? 'XHIGH' : 'MEDIUM';
+  return CLINICAL_ROLES.includes(role) ? 'XHIGH' : 'HIGH';
 }
 
 export function GeminiChatbotModal({

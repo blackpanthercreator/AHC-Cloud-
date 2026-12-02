@@ -2,7 +2,6 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import path from 'path';
-import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
@@ -10,14 +9,8 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const portArgIdx = process.argv.indexOf('--port');
-const cliPort = portArgIdx !== -1 ? process.argv[portArgIdx + 1] : undefined;
-const PORT = parseInt(cliPort || process.env.PORT || '3000', 10);
-const distDir = path.resolve(__dirname, 'dist');
-const distIndex = path.join(distDir, 'index.html');
-const isProd =
-  process.env.NODE_ENV === 'production' ||
-  (process.env.npm_lifecycle_event === 'start' && fs.existsSync(distIndex));
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const isProd = process.env.NODE_ENV === 'production';
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -295,13 +288,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
   // 3. Inspect URL and Query Strings
   const fullUrl = req.originalUrl || req.url;
-  let decodedUrl = fullUrl;
-  try {
-    decodedUrl = decodeURIComponent(fullUrl);
-  } catch {
-    decodedUrl = fullUrl;
-  }
-  const urlThreat = checkStringForThreats(decodedUrl);
+  const urlThreat = checkStringForThreats(decodeURIComponent(fullUrl));
   if (urlThreat) {
     if (urlThreat.threat.includes('SQL')) firewallStats.blockedByType.sqli++;
     else if (urlThreat.threat.includes('XSS')) firewallStats.blockedByType.xss++;
@@ -615,63 +602,41 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
     }
 
     const preferredModel = resolveChatModel(model);
-    const requestedLevel = resolveThinkingLevel(preferredModel, thinkingLevel);
-    // Fast-fail across distinct models and reasoning budgets so responses return quickly and reliably
-    const attempts: Array<{ client: GoogleGenAI; model: string; level: ThinkingLevel; timeoutMs: number }> =
+    // Fast-fail across distinct models so transient 503/latency on primary model switches swiftly without 60s stalls
+    const attempts: Array<{ client: GoogleGenAI; model: string }> =
       preferredModel === 'gemini-4-hydrogen'
         ? [
-            {
-              client: ai,
-              model: 'gemini-4-hydrogen',
-              level: requestedLevel,
-              timeoutMs: requestedLevel === ThinkingLevel.XHIGH ? 28000 : 22000,
-            },
-            {
-              client: ai,
-              model: 'gemini-3.1-flash-lite',
-              level: requestedLevel === ThinkingLevel.XHIGH ? ThinkingLevel.HIGH : requestedLevel,
-              timeoutMs: 20000,
-            },
-            {
-              client: aiDefault,
-              model: 'gemini-3.1-flash-lite',
-              level: ThinkingLevel.LOW,
-              timeoutMs: 18000,
-            },
+            { client: ai, model: 'gemini-4-hydrogen' },
+            { client: ai, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-4-hydrogen' },
           ]
         : [
-            {
-              client: ai,
-              model: 'gemini-3.1-flash-lite',
-              level: requestedLevel,
-              timeoutMs: 20000,
-            },
-            {
-              client: aiDefault,
-              model: 'gemini-3.1-flash-lite',
-              level: ThinkingLevel.LOW,
-              timeoutMs: 18000,
-            },
-            {
-              client: ai,
-              model: 'gemini-4-hydrogen',
-              level: ThinkingLevel.LOW,
-              timeoutMs: 20000,
-            },
+            { client: ai, model: 'gemini-3.1-flash-lite' },
+            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+            { client: ai, model: 'gemini-4-hydrogen' },
           ];
 
     let replyText = '';
     let actualModel = preferredModel;
-    let effectiveThinkingLevel: ThinkingLevel = requestedLevel;
+    let effectiveThinkingLevel: ThinkingLevel = resolveThinkingLevel(preferredModel, thinkingLevel);
     let switched = false;
     let lastErr: any = null;
 
     for (let i = 0; i < attempts.length; i++) {
-      const { client, model: candidateModel, level: candidateThinking, timeoutMs } = attempts[i];
+      const { client, model: candidateModel } = attempts[i];
       if (i > 0) {
-        const jitter = Math.floor(Math.random() * 120);
-        await delay(200 * i + jitter);
+        const jitter = Math.floor(Math.random() * 150);
+        await delay(300 * i + jitter);
       }
+
+      const candidateThinking = resolveThinkingLevel(candidateModel, thinkingLevel);
+      const timeoutMs =
+        candidateModel === 'gemini-4-hydrogen'
+          ? candidateThinking === ThinkingLevel.XHIGH
+            ? 22000
+            : 14000
+          : 15000;
 
       const candidateConfig: Record<string, any> = {
         thinkingConfig: {
@@ -918,36 +883,20 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
 async function startServer() {
   const httpServer = http.createServer(app);
 
-  // Ensure unmatched /api/* calls return clean JSON 404 instead of SPA index.html
-  app.all('/api/*', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found.' });
-  });
-
   if (!isProd) {
-    try {
-      const { createServer: createViteServer } = await import('vite');
-      const vite = await createViteServer({
-        server: {
-          middlewareMode: true,
-          hmr: { server: httpServer },
-        },
-        appType: 'spa',
-      });
-      app.use(vite.middlewares);
-    } catch (viteErr) {
-      if (fs.existsSync(distIndex)) {
-        app.use(express.static(distDir));
-        app.get('*', (_req, res) => {
-          res.sendFile(distIndex);
-        });
-      } else {
-        throw viteErr;
-      }
-    }
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
   } else {
-    app.use(express.static(distDir));
+    app.use(express.static(path.resolve(__dirname, 'dist')));
     app.get('*', (_req, res) => {
-      res.sendFile(distIndex);
+      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
     });
   }
 
