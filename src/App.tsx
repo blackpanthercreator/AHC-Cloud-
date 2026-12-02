@@ -472,18 +472,19 @@ export default function App() {
       <LiquidAmbientBackground />
 
       {/* Universal Professional Polish Top Application Header */}
-      <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-xs">
+      <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 shadow-xs">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <AHCLogo size="md" showText={true} />
-            <span className="hidden xl:inline-block h-6 w-px bg-slate-200 dark:bg-slate-700" />
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-1 rounded-full whitespace-nowrap">
-              AHC Cloud Healthcare Console
-            </span>
-            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1 rounded-full shadow-2xs whitespace-nowrap shrink-0">
-              <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              www.AHC Cloud.com.pk
-            </span>
+            <span className="hidden xl:inline-block h-5 w-px bg-slate-200 dark:bg-slate-700" />
+            <div className="hidden xl:flex flex-col leading-tight min-w-0">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                Clinical Operations Console
+              </span>
+              <span className="text-[11px] font-mono text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                AHC Cloud · Lahore
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -794,9 +795,9 @@ export default function App() {
       <ToastContainer />
 
       {/* Footer */}
-      <footer className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] py-3.5 px-4 sm:px-6 mb-20 md:mb-16">
+      <footer className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 text-slate-500 text-[11px] py-3.5 px-4 sm:px-6 mb-20 md:mb-16">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-          <p>© 2026 AHC Cloud • Hospital Management Ecosystem • <strong>www.AHC Cloud.com.pk</strong></p>
+          <p>© 2026 Al-Shaafi Healthcare (AHC Cloud) · Clinical Operations Ecosystem</p>
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3">
             <button
               onClick={() => {
@@ -806,20 +807,19 @@ export default function App() {
                   setIsAdminModalOpen(true);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 hover:text-teal-700 font-bold transition-all border border-slate-200 dark:border-slate-700 cursor-pointer text-[11px]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-teal-700 font-semibold transition-all border border-slate-200 dark:border-slate-700 cursor-pointer text-[11px]"
               title="Admin Portal Access"
             >
-              <Lock className="w-3 h-3 text-teal-600" />
-              <span>Admin Portal (Sign-Up / Login)</span>
+              <Lock className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+              <span>Admin Portal</span>
               {!store.isMasterAdminSlotClaimed() ? (
-                <span className="text-[9px] bg-teal-600 text-white px-1.5 py-0.2 rounded-full font-black animate-pulse">
-                  1 Slot Open
+                <span className="text-[10px] font-mono font-bold text-teal-700 dark:text-teal-300">
+                  · Setup Open
                 </span>
               ) : null}
             </button>
             <div className="flex gap-3 font-mono text-[10px] text-slate-400">
-              <span>Clinic: AHC Main</span>
-              <span>Lahore, Pakistan</span>
+              <span>AHC Main · Lahore</span>
             </div>
           </div>
         </div>

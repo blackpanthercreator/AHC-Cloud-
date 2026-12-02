@@ -235,33 +235,33 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
       <AttendanceWidget currentUser={currentUser} />
 
       {/* Doctor Header Banner */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center font-bold text-lg shrink-0">
-            <Stethoscope className="w-6 h-6" />
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center font-bold text-lg shrink-0">
+            <Stethoscope className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-800">{currentUser.name}</h2>
-            <p className="text-xs text-slate-500 font-medium">
-              {currentUser.specialty || currentUser.department} • AHC Cloud Specialist Clinic
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">{currentUser.name}</h2>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              {currentUser.specialty || currentUser.department} · Specialist OPD Clinic
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="bg-sky-50 border border-sky-100 px-3.5 py-2 rounded-lg">
-            <span className="text-[10px] text-sky-700 block font-semibold uppercase tracking-wider">Waiting in Queue</span>
-            <strong className="text-sky-900 text-sm font-bold">{waitingTokens.length} Patients</strong>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs w-full md:w-auto">
+          <div className="bg-sky-50/80 dark:bg-sky-950/50 border border-sky-200/80 dark:border-sky-800/70 px-3.5 py-2 rounded-xl flex-1 sm:flex-none">
+            <span className="text-[10px] text-sky-700 dark:text-sky-300 block font-semibold uppercase tracking-wider">Waiting Queue</span>
+            <strong className="text-sky-900 dark:text-sky-100 text-sm font-bold tabular-nums">{waitingTokens.length} Patients</strong>
           </div>
-          <div className="bg-emerald-50 border border-emerald-100 px-3.5 py-2 rounded-lg">
-            <span className="text-[10px] text-emerald-700 block font-semibold uppercase tracking-wider">Completed Today</span>
-            <strong className="text-emerald-900 text-sm font-bold">
-              {tokens.filter((t) => t.queueStatus === 'completed').length}
+          <div className="bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 px-3.5 py-2 rounded-xl flex-1 sm:flex-none">
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-300 block font-semibold uppercase tracking-wider">Completed</span>
+            <strong className="text-emerald-900 dark:text-emerald-100 text-sm font-bold tabular-nums">
+              {tokens.filter((t) => t.queueStatus === 'completed').length} Seen
             </strong>
           </div>
           <button
             onClick={handleCallNextPatient}
-            className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-all shadow-xs shrink-0 active:scale-95"
+            className="flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-600 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all duration-150 shadow-xs shrink-0 active:scale-95 cursor-pointer w-full sm:w-auto tabular-nums"
           >
             <UserCheck className="w-4 h-4" />
             Call Next Patient ({waitingTokens.length})

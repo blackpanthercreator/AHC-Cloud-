@@ -67,31 +67,31 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
       <button
         onClick={cycleTheme}
         type="button"
-        className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-2xs cursor-pointer ${
+        className={`relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 border shadow-2xs cursor-pointer ${
           theme === 'liquid'
-            ? 'bg-gradient-to-r from-teal-500/20 via-sky-500/20 to-indigo-500/20 text-teal-800 dark:text-teal-200 border-teal-300/60 dark:border-teal-700/60 hover:border-teal-400 backdrop-blur-md shadow-[0_4px_16px_rgba(45,212,191,0.2)]'
+            ? 'bg-teal-50/80 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-200/80 dark:border-teal-700/70 hover:bg-teal-100/80 backdrop-blur-md'
             : theme === 'dark'
             ? 'bg-slate-800 text-amber-300 border-slate-700 hover:bg-slate-700'
             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-teal-800'
         }`}
         title={`Current Theme: ${
-          theme === 'liquid' ? 'Windows 11 Liquid Glass' : theme === 'dark' ? 'Night Shift Dark' : 'Day Shift Light'
+          theme === 'liquid' ? 'Liquid Glass' : theme === 'dark' ? 'Night Shift Dark' : 'Day Shift Light'
         } (Click to switch)`}
       >
         {theme === 'liquid' ? (
           <>
-            <Droplets className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 animate-pulse shrink-0" />
-            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Windows 11 Liquid</span>}
+            <Droplets className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Liquid Glass</span>}
           </>
         ) : theme === 'dark' ? (
           <>
             <Moon className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Night Mode</span>}
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Night Shift</span>}
           </>
         ) : (
           <>
             <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Day Mode</span>}
+            {showLabel && <span className="hidden lg:inline whitespace-nowrap">Day Light</span>}
           </>
         )}
       </button>

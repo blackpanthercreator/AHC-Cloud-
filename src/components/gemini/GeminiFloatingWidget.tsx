@@ -90,14 +90,11 @@ export function GeminiFloatingWidget({
       {/* Main Trigger Button */}
       <button
         onClick={() => setIsMenuOpen(!isMenuOpen)}
-        className="relative group bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white p-3.5 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-200 hover:scale-105 flex items-center justify-center cursor-pointer border border-white/20"
+        className="relative group bg-teal-700 hover:bg-teal-600 text-white p-3.5 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-150 hover:scale-[1.03] flex items-center justify-center cursor-pointer border border-teal-500/30"
         title="Gemini AI & Voice Dictation"
+        aria-label="Open Hospital AI & Voice Assistant"
       >
-        <Sparkles className="w-6 h-6 text-teal-200 group-hover:rotate-12 transition-transform" />
-        <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white"></span>
-        </span>
+        <Sparkles className="w-5 h-5 text-teal-100 group-hover:rotate-12 transition-transform" />
       </button>
     </div>
   );

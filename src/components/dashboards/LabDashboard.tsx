@@ -81,25 +81,27 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
       <AttendanceWidget currentUser={currentUser} />
 
       {/* Header Banner */}
-      <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center font-bold text-lg shrink-0">
-            <FlaskConical className="w-6 h-6" />
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center font-bold text-lg shrink-0">
+            <FlaskConical className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-800">Pathology Lab & Diagnostic Desk</h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Technician: {currentUser.name} • Central Pathology & Hematology
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Pathology Lab &amp; Diagnostic Desk</h2>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              Technician: {currentUser.name} · Central Pathology &amp; Hematology
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs w-full md:w-auto">
-          <div className="bg-orange-50 text-orange-700 border border-orange-100 px-3.5 py-2 rounded-lg font-semibold flex-1 sm:flex-none text-center sm:text-left">
-            Pending Tests: <strong className="text-orange-900 text-sm font-bold">{pendingOrders.length}</strong>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs w-full md:w-auto">
+          <div className="bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/70 px-3.5 py-2 rounded-xl font-semibold flex-1 sm:flex-none text-center sm:text-left">
+            <span className="text-[10px] block uppercase tracking-wider text-amber-700 dark:text-amber-300">Pending Orders</span>
+            <strong className="text-amber-950 dark:text-amber-100 text-sm font-bold tabular-nums">{pendingOrders.length}</strong>
           </div>
-          <div className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-3.5 py-2 rounded-lg font-semibold flex-1 sm:flex-none text-center sm:text-left">
-            Completed: <strong className="text-emerald-900 text-sm font-bold">{completedOrders.length}</strong>
+          <div className="bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200/80 dark:border-emerald-800/70 px-3.5 py-2 rounded-xl font-semibold flex-1 sm:flex-none text-center sm:text-left">
+            <span className="text-[10px] block uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Completed</span>
+            <strong className="text-emerald-950 dark:text-emerald-100 text-sm font-bold tabular-nums">{completedOrders.length}</strong>
           </div>
         </div>
       </div>

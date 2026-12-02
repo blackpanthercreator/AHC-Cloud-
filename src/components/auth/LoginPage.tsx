@@ -5,6 +5,7 @@ import { store } from '../../services/store';
 import { Role, StaffUser, Patient } from '../../types';
 import { AdminAuthModal } from './AdminAuthModal';
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import hospitalHeroImg from '../../assets/images/ahc_hospital_hero_1796206242853.jpg';
 import {
   Lock,
   User,
@@ -14,6 +15,13 @@ import {
   Eye,
   EyeOff,
   Sparkles,
+  Clock,
+  Stethoscope,
+  FlaskConical,
+  Home,
+  MapPin,
+  Smartphone,
+  Building2,
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -27,6 +35,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState('');
+  const [heroImgError, setHeroImgError] = useState(false);
 
   const handleAskGemini = (promptText: string) => {
     window.dispatchEvent(
@@ -158,237 +167,323 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     setErrorMsg('Invalid ID, Phone Number / Username, or Password / PIN. Please verify your record in the Staff or Patient Directory.');
   };
 
-  return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-between relative overflow-hidden font-sans text-slate-100">
-      {/* Background Decorative Gradient Blobs */}
-      <div className="absolute top-0 -left-20 w-96 h-96 bg-teal-600/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 -right-20 w-96 h-96 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+  const quickPrompts = [
+    {
+      text: 'What are the OPD clinic timings and doctor consultation fees?',
+      icon: Clock,
+      label: 'OPD & Fees',
+    },
+    {
+      text: 'Which specialist doctors are available and what are their room numbers?',
+      icon: Stethoscope,
+      label: 'Specialists',
+    },
+    {
+      text: 'What diagnostic lab tests & checkup packages do you offer?',
+      icon: FlaskConical,
+      label: 'Diagnostics',
+    },
+    {
+      text: 'How do I book Home Nursing visits for elder care in Lahore?',
+      icon: Home,
+      label: 'Home Nursing',
+    },
+    {
+      text: 'Where is the hospital located and what are the emergency numbers?',
+      icon: MapPin,
+      label: 'Location & ER',
+    },
+    {
+      text: 'How does the online Patient Portal work to view reports and bills?',
+      icon: Smartphone,
+      label: 'Patient Portal',
+    },
+  ];
 
-      {/* Header Bar */}
-      <header className="px-3 sm:px-6 py-3 sm:py-5 max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2 relative z-10">
-        <AHCLogo size="md" className="bg-white/95 rounded-xl px-2.5 sm:px-3 py-1 shadow-md border border-slate-200 backdrop-blur-xs" showText={true} />
-        <div className="flex items-center gap-1.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => handleAskGemini('')}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 text-teal-300 border border-teal-500/40 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs hover:scale-105 cursor-pointer whitespace-nowrap"
-            title="Ask questions about hospital timings, doctors, and services"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-teal-300 animate-pulse shrink-0" />
-            <span className="hidden sm:inline">Ask Hospital AI</span>
-            <span className="sm:hidden">Ask AI</span>
-          </button>
-          <PWAInstallButton variant="dark" />
-          <ThemeToggle showLabel={true} />
-          <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-teal-300 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1.5 rounded-full">
-            <ShieldCheck className="w-4 h-4" /> 256-Bit Encrypted Healthcare Portal
+  return (
+    <div className="min-h-screen flex flex-col justify-between relative overflow-x-clip font-sans text-slate-900 dark:text-slate-100">
+      {/* Top Clinical Navigation Bar */}
+      <header className="sticky top-0 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <AHCLogo size="md" showText={true} />
+            <span className="hidden lg:inline-block h-5 w-px bg-slate-200 dark:bg-slate-700" />
+            <span className="hidden lg:inline text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              Unified Clinical & Patient Access · Lahore
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleAskGemini('')}
+              className="inline-flex items-center gap-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/80 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap"
+              title="Ask questions about hospital timings, doctors, and services"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+              <span className="hidden sm:inline">Ask Hospital AI</span>
+              <span className="sm:hidden">Ask AI</span>
+            </button>
+
+            <PWAInstallButton variant="light" />
+            <ThemeToggle showLabel={true} />
           </div>
         </div>
       </header>
 
-      {/* Main Login Card */}
-      <main className="max-w-xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-8 relative z-10 my-auto">
-        {/* Portal Login Form Container */}
-        <div className="bg-slate-800/90 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
-          <div className="text-center mb-5 sm:mb-6">
-            <div className="flex justify-center mb-3 sm:mb-4">
-              <AHCLogo size="lg" className="bg-white/95 rounded-2xl px-4 py-2 shadow-lg shadow-black/25 border border-slate-200" showText={true} />
-            </div>
-            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2">
-              AHC Cloud Unified Portal Login
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black text-white">
-              Sign In to Your Portal
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Enter your ID, Phone Number, or Username and Password / PIN — the system will automatically open your assigned portal.
-            </p>
-          </div>
+      {/* Main Architectural Split Workspace */}
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 relative z-10 my-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+          {/* Left Column (Desktop): Architectural Showcase + AI Information Desk */}
+          <div className="lg:col-span-7 flex flex-col gap-6 order-2 lg:order-1">
+            {/* Hospital Architectural Hero Panel */}
+            <div className="relative rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-sm min-h-[240px] sm:min-h-[290px] flex flex-col justify-end bg-slate-900">
+              {!heroImgError ? (
+                <img
+                  src={hospitalHeroImg}
+                  alt="Al-Shaafi Healthcare Complex modern clinical campus in Lahore"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroImgError(true)}
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-teal-900 via-slate-900 to-slate-950 flex items-center justify-center">
+                  <Building2 className="w-20 h-20 text-teal-500/20" />
+                </div>
+              )}
 
-          {errorMsg && (
-            <div className="bg-rose-950/80 border border-rose-800 text-rose-200 text-xs p-3.5 rounded-xl mb-5 flex items-start gap-2.5 animate-shake">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+              {/* Legibility Gradient Scrim */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/50 to-slate-950/15"
+              />
 
-          {/* Unified Login Form */}
-          <form onSubmit={handleUnifiedLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  ID, Phone Number, or Username
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="Enter ID, Phone Number, or Username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
+              <div className="relative z-10 p-5 sm:p-7 space-y-2.5">
+                <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-teal-300 font-semibold">
+                  Al-Shaafi Healthcare · Lahore
+                </p>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight [text-wrap:balance]">
+                  Clinical Care &amp; Operations, Unified
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-200/90 max-w-xl leading-relaxed">
+                  Integrated outpatient clinics, diagnostics, pharmacy dispensing, and real-time patient records in one seamless digital workspace.
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-teal-200/90">
+                  <span>24/7 Emergency</span>
+                  <span className="text-slate-400">·</span>
+                  <span>OPD 08:00 AM – 10:00 PM</span>
+                  <span className="text-slate-400">·</span>
+                  <span>Gulberg III &amp; Cantt</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Hospital Information AI Desk */}
+            <section className="bg-white border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/70 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                      Hospital Information AI Desk
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Instant answers on specialist schedules, diagnostic fees, and patient services.
+                    </p>
+                  </div>
                 </div>
               </div>
 
+              {/* Crisp Quick Prompt Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {quickPrompts.map((item, idx) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleAskGemini(item.text)}
+                      className="text-left bg-slate-50 dark:bg-slate-800/60 hover:bg-teal-50/70 dark:hover:bg-teal-950/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-teal-300 dark:hover:border-teal-700 rounded-xl p-3 transition-all duration-150 flex items-start gap-2.5 group cursor-pointer"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0 mt-0.5 group-hover:border-teal-300">
+                        <Icon className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                          {item.label}
+                        </span>
+                        <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white line-clamp-2 leading-snug mt-0.5">
+                          {item.text}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Direct Custom Query Input */}
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <input
+                  type="text"
+                  placeholder="Ask anything about timings, lab fees, or specialists..."
+                  value={customerQuery}
+                  onChange={(e) => setCustomerQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && customerQuery.trim()) {
+                      e.preventDefault();
+                      handleAskGemini(customerQuery);
+                    }
+                  }}
+                  className="flex-1 min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-600 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (customerQuery.trim()) {
+                      handleAskGemini(customerQuery);
+                    } else {
+                      handleAskGemini('Can you give me an overview of AHC Cloud Medical & Healthcare Complex services and doctors?');
+                    }
+                  }}
+                  className="min-h-[42px] bg-teal-700 hover:bg-teal-600 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all duration-150 shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 w-full sm:w-auto"
+                >
+                  <span>Ask AI</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* Right Column (Desktop) / First on Mobile: Unified Portal Sign-In Card */}
+          <div className="lg:col-span-5 flex flex-col order-1 lg:order-2">
+            <div className="bg-white border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-lg shadow-slate-900/5 dark:shadow-black/30 flex-1 flex flex-col justify-between">
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Password / Passcode PIN
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Enter Password or Patient PIN"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-10 pr-10 py-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono"
-                  />
+                {/* Crest & Heading */}
+                <div className="mb-6">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-teal-700 dark:text-teal-400 font-semibold mb-2">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Unified Directory Sign-In</span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                    Sign In to Your Portal
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                    Enter your ID, phone number, or username along with your password or PIN. You will be routed automatically to your assigned clinical or patient portal.
+                  </p>
+                </div>
+
+                {errorMsg && (
+                  <div className="bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs p-3.5 rounded-xl mb-5 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">{errorMsg}</span>
+                  </div>
+                )}
+
+                {/* Unified Login Form */}
+                <form onSubmit={handleUnifiedLogin} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="ahc-login-identifier"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      ID, Phone Number, or Username
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="ahc-login-identifier"
+                        type="text"
+                        required
+                        autoFocus
+                        placeholder="e.g., 0300-1234567, MR number, or username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        className="w-full min-h-[46px] bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-600 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ahc-login-password"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      Password / Passcode PIN
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="ahc-login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        placeholder="Enter password or patient PIN"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full min-h-[46px] bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-11 py-2.5 text-sm sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-600 font-mono transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full min-h-[46px] py-3 rounded-xl font-bold text-xs tracking-wide uppercase transition-all duration-150 shadow-sm flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-600 text-white active:scale-[0.99] cursor-pointer mt-2"
+                  >
+                    <span>Access My Portal</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+
+              {/* Security & Role Routing Summary */}
+              <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">
+                    Strict role isolation: Staff and patients are verified directly against encrypted hospital directories.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] font-mono text-slate-400">
+                    256-Bit TLS Session
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                    onClick={() => setIsAdminModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/50 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <Lock className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                    <span>Admin Portal</span>
+                    {!store.isMasterAdminSlotClaimed() && (
+                      <span className="text-[10px] font-mono font-bold text-teal-700 dark:text-teal-300 ml-0.5">
+                        · Setup Open
+                      </span>
+                    )}
                   </button>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-xl font-extrabold text-xs tracking-wider uppercase transition-all shadow-lg flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-500 text-white shadow-teal-600/30 cursor-pointer"
-              >
-                <span>Access My Portal</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-
-          {/* Hospital Official Security Notice */}
-          <div className="mt-6 pt-4 border-t border-slate-700/60 text-[11px] text-slate-400 text-center flex items-center justify-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" />
-            <span>Authorized hospital personnel and registered patients only.</span>
-          </div>
-        </div>
-
-        {/* Customer Hospital Questions & Information Section (Gemini AI Powered) */}
-        <div className="mt-5 sm:mt-6 bg-slate-800/85 border border-teal-500/30 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-md">
-          <div className="flex items-start justify-between gap-3 mb-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-300 shrink-0 shadow-inner">
-                <Sparkles className="w-4 h-4 text-teal-300 animate-pulse" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-white flex flex-wrap items-center gap-2">
-                  <span>Customer Hospital Information Desk</span>
-                  <span className="text-[10px] bg-gradient-to-r from-teal-500/30 to-emerald-500/30 text-teal-200 px-2 py-0.5 rounded-full border border-teal-400/40 font-mono font-bold">
-                    Gemini AI
-                  </span>
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Have a question about our hospital? Ask Gemini AI for immediate, professional answers.
-                </p>
-              </div>
             </div>
-          </div>
-
-          {/* Quick Clickable Customer Prompt Chips */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3.5">
-            {[
-              {
-                text: 'What are the OPD clinic timings and doctor consultation fees?',
-                icon: '⏰',
-              },
-              {
-                text: 'Which specialist doctors are available and what are their room numbers?',
-                icon: '🩺',
-              },
-              {
-                text: 'What diagnostic lab tests & checkup packages do you offer?',
-                icon: '🧪',
-              },
-              {
-                text: 'How do I book Home Nursing visits for elder care in Lahore?',
-                icon: '🏠',
-              },
-              {
-                text: 'Where is the hospital located and what are the emergency numbers?',
-                icon: '📍',
-              },
-              {
-                text: 'How does the online Patient Portal work to view reports and bills?',
-                icon: '📱',
-              },
-            ].map((item, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleAskGemini(item.text)}
-                className="text-left text-[11px] font-medium text-slate-300 hover:text-white bg-slate-900/80 hover:bg-teal-950/60 border border-slate-700/70 hover:border-teal-500/50 rounded-xl p-2.5 transition-all flex items-start gap-2 group cursor-pointer shadow-xs hover:shadow-teal-500/10"
-              >
-                <span className="text-sm shrink-0">{item.icon}</span>
-                <span className="line-clamp-2 leading-relaxed">{item.text}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Direct Custom Query Input */}
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              placeholder="Ask anything (e.g. ENT timings, lab fees)..."
-              value={customerQuery}
-              onChange={(e) => setCustomerQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && customerQuery.trim()) {
-                  e.preventDefault();
-                  handleAskGemini(customerQuery);
-                }
-              }}
-              className="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (customerQuery.trim()) {
-                  handleAskGemini(customerQuery);
-                } else {
-                  handleAskGemini('Can you give me an overview of AHC Cloud Medical & Healthcare Complex services and doctors?');
-                }
-              }}
-              className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-teal-600/20 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 w-full sm:w-auto"
-            >
-              <span>Ask AI</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="px-4 sm:px-6 pt-5 pb-24 sm:pb-20 text-xs text-slate-500 relative z-10 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-          <p>© 2026 AHC Cloud Medical & Healthcare Complex. All Rights Reserved.</p>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsAdminModalOpen(true)}
-              className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-teal-300 font-bold px-3 py-1.5 rounded-xl hover:bg-slate-800/90 transition-all cursor-pointer border border-slate-800 hover:border-teal-500/30"
-            >
-              <Lock className="w-3.5 h-3.5 text-teal-400" />
-              <span>Admin Portal (Sign-Up / Login)</span>
-              {!store.isMasterAdminSlotClaimed() ? (
-                <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full border border-teal-500/40 font-black animate-pulse">
-                  1 Slot Open
-                </span>
-              ) : (
-                <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded-full border border-slate-700">
-                  Protected
-                </span>
-              )}
-            </button>
-          </div>
+      {/* Clean Architectural Footer */}
+      <footer className="px-4 sm:px-6 pt-4 pb-24 sm:pb-20 text-xs text-slate-500 dark:text-slate-400 relative z-10 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-900/60 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <p>© 2026 Al-Shaafi Healthcare Complex (AHC Cloud). All Rights Reserved.</p>
+          <p className="font-mono text-[11px] text-slate-400">
+            Reception · Doctors · Pathology Lab · Pharmacy · Patient Portal
+          </p>
         </div>
       </footer>
 

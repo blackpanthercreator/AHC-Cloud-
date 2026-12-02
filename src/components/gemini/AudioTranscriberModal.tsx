@@ -296,14 +296,14 @@ export function AudioTranscriberModal({
         <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-sky-900 text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-teal-200 shadow-inner">
-              <Mic className="w-5 h-5 text-emerald-300 animate-pulse" />
+              <Mic className="w-5 h-5 text-emerald-200" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-base text-white tracking-tight">
-                  Voice Transcribe & Clinical Dictation
+                  Voice Transcribe &amp; Clinical Dictation
                 </h3>
-                <span className="text-[10px] bg-emerald-400/20 text-emerald-200 font-mono px-2 py-0.5 rounded-full border border-emerald-300/30 flex items-center gap-1">
+                <span className="text-[10px] bg-white/10 text-emerald-100 font-mono px-2 py-0.5 rounded-md border border-white/15 hidden sm:inline-flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5 text-emerald-300" />
                   gemini-3.5-transcribe
                 </span>

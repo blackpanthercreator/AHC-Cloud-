@@ -953,7 +953,7 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
               >
                 <Clock className="w-4 h-4" />
                 {waitingQueueCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-teal-600 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-teal-600 text-white rounded-full text-[9px] font-bold tabular-nums flex items-center justify-center shadow-xs">
                     {waitingQueueCount}
                   </span>
                 )}
@@ -1022,10 +1022,10 @@ export const Windows11Taskbar: React.FC<Windows11TaskbarProps> = ({
               <button
                 onClick={() => handleToggleTheme()}
                 className="p-1.5 rounded-xl hover:bg-white/60 dark:hover:bg-white/10 text-teal-600 dark:text-teal-300 transition-all cursor-pointer"
-                title={`Theme: ${currentTheme === 'liquid' ? 'Windows 11 Liquid Glass' : currentTheme === 'dark' ? 'Night Shift Dark' : 'Day Shift Light'} (Click to cycle)`}
+                title={`Theme: ${currentTheme === 'liquid' ? 'Liquid Glass' : currentTheme === 'dark' ? 'Night Shift Dark' : 'Day Shift Light'} (Click to cycle)`}
               >
                 {currentTheme === 'liquid' ? (
-                  <Droplets className="w-3.5 h-3.5 text-teal-500 animate-pulse" />
+                  <Droplets className="w-3.5 h-3.5 text-teal-500" />
                 ) : currentTheme === 'dark' ? (
                   <Moon className="w-3.5 h-3.5 text-amber-300" />
                 ) : (

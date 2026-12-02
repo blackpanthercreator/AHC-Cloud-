@@ -372,10 +372,10 @@ export function GeminiChatbotModal({
         }`}
       >
         {/* Top Header Bar */}
-        <div className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 text-white px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm">
+        <div className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 text-white px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-teal-100 shadow-inner shrink-0">
-              <Sparkles className="w-5 h-5 text-teal-300 animate-pulse" />
+              <Sparkles className="w-4 h-4 text-teal-200" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -384,7 +384,7 @@ export function GeminiChatbotModal({
                     ? 'AHC Cloud Hospital Help Desk'
                     : 'AHC Cloud Medical AI'}
                 </h3>
-                <span className="text-[10px] bg-teal-500/30 text-teal-100 font-mono px-2 py-0.5 rounded-full border border-teal-300/30 hidden md:inline-block shrink-0">
+                <span className="text-[10px] bg-white/10 text-teal-100 font-mono px-2 py-0.5 rounded-md border border-white/15 hidden md:inline-block shrink-0">
                   Gemini 4 Hydrogen
                 </span>
               </div>

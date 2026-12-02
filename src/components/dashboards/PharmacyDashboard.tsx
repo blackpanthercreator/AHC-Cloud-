@@ -233,31 +233,31 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
       <AttendanceWidget currentUser={currentUser} />
 
       {/* Header Banner & Navigation Tabs */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center font-bold text-lg shrink-0">
-            <Pill className="w-6 h-6" />
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center font-bold text-lg shrink-0">
+            <Pill className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Central Pharmacy & Medicine Stock Portal</h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Pharmacist: <span className="text-teal-700 font-bold">{currentUser.name}</span> • AHC Cloud Pharmacy Console
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Central Pharmacy &amp; Medicine Stock</h2>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              Pharmacist: <span className="text-teal-700 dark:text-teal-400 font-semibold">{currentUser.name}</span> · AHC Cloud Pharmacy
             </p>
           </div>
         </div>
 
         {/* Tab Selector */}
-        <div className="flex items-center bg-slate-100 border border-slate-200 p-1.5 rounded-xl text-xs font-bold w-full md:w-auto overflow-x-auto no-scrollbar">
+        <div className="flex items-center bg-slate-100 border border-slate-200/90 p-1.5 rounded-xl text-xs font-semibold w-full md:w-auto overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('inventory')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all duration-150 flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
               activeTab === 'inventory'
-                ? 'bg-teal-700 text-white shadow-sm'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Boxes className="w-4 h-4" />
-            <span>Medicine Stock Inventory ({medicines.length})</span>
+            <span>Stock Inventory ({medicines.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('queue')}

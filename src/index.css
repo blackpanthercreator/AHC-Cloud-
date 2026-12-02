@@ -1,4 +1,41 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  /* Custom refined thin scrollbars for clinical panels */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 118, 110, 0.55);
+  }
+}
 
 /* Night Shift Dark Mode Global Styling Overrides */
 html.dark {
@@ -50,7 +87,7 @@ html.dark .text-slate-500 {
 }
 
 html.dark header {
-  background-color: #0f172a !important;
+  background-color: rgba(15, 23, 42, 0.92) !important;
   border-color: #1e293b !important;
 }
 
@@ -79,18 +116,17 @@ html.dark .hover\:bg-slate-50:hover {
 }
 
 /* =========================================================================
-   Windows 11 Liquid Glass (Mica & Acrylic) Theme Styling
+   Architectural Liquid Glass (Mica & Acrylic) Theme Styling
    ========================================================================= */
 
 html.theme-liquid,
 html.liquid {
-  background-color: #f1f5f9;
+  background-color: #f3f6f8;
   background-image: 
-    radial-gradient(circle at 10% 15%, rgba(45, 212, 191, 0.22) 0%, transparent 40%),
-    radial-gradient(circle at 85% 10%, rgba(99, 102, 241, 0.20) 0%, transparent 45%),
-    radial-gradient(circle at 50% 85%, rgba(56, 189, 248, 0.18) 0%, transparent 50%),
-    radial-gradient(circle at 90% 75%, rgba(168, 85, 247, 0.15) 0%, transparent 40%),
-    linear-gradient(135deg, #f8fafc 0%, #eef2f6 50%, #f1f5f9 100%);
+    radial-gradient(circle at 12% 12%, rgba(13, 148, 136, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 88% 10%, rgba(14, 165, 233, 0.11) 0%, transparent 45%),
+    radial-gradient(circle at 50% 88%, rgba(20, 184, 166, 0.09) 0%, transparent 50%),
+    linear-gradient(155deg, #f8fafc 0%, #f1f5f9 55%, #eef4f6 100%);
   background-attachment: fixed;
   background-size: 100% 100%;
 }
@@ -99,69 +135,68 @@ html.theme-liquid.dark,
 html.liquid.dark {
   background-color: #080c14;
   background-image: 
-    radial-gradient(circle at 15% 15%, rgba(20, 184, 166, 0.25) 0%, transparent 42%),
-    radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.28) 0%, transparent 48%),
-    radial-gradient(circle at 50% 85%, rgba(14, 165, 233, 0.22) 0%, transparent 52%),
-    radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 15% 15%, rgba(20, 184, 166, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.14) 0%, transparent 48%),
+    radial-gradient(circle at 50% 85%, rgba(15, 118, 110, 0.12) 0%, transparent 52%),
     linear-gradient(135deg, #070a12 0%, #0d1322 50%, #080c14 100%);
   background-attachment: fixed;
   background-size: 100% 100%;
 }
 
-/* Liquid translucent cards with Windows 11 Mica & Acrylic effect */
+/* Liquid translucent cards with refined Mica & Acrylic effect */
 html.theme-liquid .bg-white,
 html.liquid .bg-white {
-  background-color: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  border-color: rgba(255, 255, 255, 0.65) !important;
-  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.5) inset !important;
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(20px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
+  border-color: rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.7) inset !important;
 }
 
 html.theme-liquid.dark .bg-white,
 html.liquid.dark .bg-white {
-  background-color: rgba(17, 24, 39, 0.75) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08) inset !important;
+  background-color: rgba(17, 24, 39, 0.8) !important;
+  backdrop-filter: blur(24px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(175%) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06) inset !important;
 }
 
 html.theme-liquid .bg-slate-50,
 html.liquid .bg-slate-50 {
-  background-color: rgba(248, 250, 252, 0.5) !important;
+  background-color: rgba(248, 250, 252, 0.6) !important;
 }
 
 html.theme-liquid.dark .bg-slate-50,
 html.liquid.dark .bg-slate-50 {
-  background-color: rgba(15, 23, 42, 0.55) !important;
+  background-color: rgba(15, 23, 42, 0.6) !important;
 }
 
 html.theme-liquid .bg-slate-100,
 html.liquid .bg-slate-100 {
-  background-color: rgba(241, 245, 249, 0.65) !important;
+  background-color: rgba(241, 245, 249, 0.75) !important;
 }
 
 html.theme-liquid.dark .bg-slate-100,
 html.liquid.dark .bg-slate-100 {
-  background-color: rgba(30, 41, 59, 0.65) !important;
+  background-color: rgba(30, 41, 59, 0.7) !important;
 }
 
 html.theme-liquid header,
 html.liquid header {
-  background-color: rgba(255, 255, 255, 0.78) !important;
-  backdrop-filter: blur(24px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.7) !important;
-  box-shadow: 0 4px 24px -2px rgba(15, 23, 42, 0.05) !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(20px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05) !important;
 }
 
 html.theme-liquid.dark header,
 html.liquid.dark header {
-  background-color: rgba(15, 23, 42, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
   box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.45) !important;
 }
 

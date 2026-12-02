@@ -33,6 +33,8 @@ import {
   Trash2,
   CreditCard,
   Edit2,
+  FlaskConical,
+  Banknote,
 } from 'lucide-react';
 import { formatBillDate, formatBillTime } from '../../services/billingUtils';
 
@@ -514,62 +516,64 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
       {/* Attendance Bar */}
       <AttendanceWidget currentUser={currentUser} />
 
-      {/* Professional Polish Metric Cards */}
+      {/* Clinical KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/90 flex justify-between items-center gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Daily Footfall</p>
-            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">{patients.length}</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">Daily Footfall</p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">{patients.length}</h3>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-sky-50 text-sky-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
-            👥
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60 rounded-xl flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/90 flex justify-between items-center gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Active Queue</p>
-            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">Active Queue</p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
               {tokens.filter((t) => t.queueStatus === 'waiting' || t.queueStatus === 'in_consultation').length}
             </h3>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
-            ⏳
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 rounded-xl flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/90 flex justify-between items-center gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Lab Pending</p>
-            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">Lab Pending</p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
               {store.getLabOrders().filter((l) => l.status === 'pending').length}
             </h3>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-teal-50 text-teal-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
-            🔬
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/60 rounded-xl flex items-center justify-center shrink-0">
+            <FlaskConical className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-xl shadow-xs border border-slate-200 flex justify-between items-center gap-2">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/90 flex justify-between items-center gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Daily Revenue</p>
-            <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1 truncate">Rs. {todayRevenue}</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">Daily Revenue</p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 truncate tabular-nums">
+              Rs. {todayRevenue.toLocaleString()}
+            </h3>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
-            💰
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 rounded-xl flex items-center justify-center shrink-0">
+            <Banknote className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Reception Action Tabs */}
-      <div className="bg-white rounded-xl p-2 sm:p-2.5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
+      <div className="bg-white rounded-2xl p-2 sm:p-2.5 shadow-xs border border-slate-200/90 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
           <button
             onClick={() => setActiveTab('tokens')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'tokens'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
             <Ticket className="w-4 h-4 shrink-0" />
