@@ -244,6 +244,18 @@ export function buildHospitalAwareSystemInstruction(role: AssistantRole): string
   }
 }
 
+async function extractHttpError(res: Response, fallbackLabel: string): Promise<string> {
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const err = await res.json().catch(() => ({} as Record<string, any>));
+    if (err?.error) return String(err.error);
+  }
+  if (res.status === 404) {
+    return 'AI service route (/api/gemini) returned 404 Not Found. If you opened a Shared Live Link, please re-share/republish the app and hard-refresh the browser so the server API routes are active.';
+  }
+  return `${fallbackLabel} failed with status ${res.status}. Please try again.`;
+}
+
 export class GeminiService {
   /**
    * Send a multi-turn chat message to the server-side Gemini API
@@ -255,7 +267,7 @@ export class GeminiService {
     thinkingLevel?: ReasoningLevel;
   }): Promise<{ reply: string; model: string; thinkingLevel?: ReasoningLevel; switched?: boolean }> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 45000);
+    const timer = window.setTimeout(() => controller.abort(), 65000);
 
     let res: Response;
     try {
@@ -277,8 +289,7 @@ export class GeminiService {
     }
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Gemini Chat failed with status ${res.status}`);
+      throw new Error(await extractHttpError(res, 'Gemini Chat'));
     }
 
     return await res.json();
@@ -293,7 +304,7 @@ export class GeminiService {
     prompt?: string;
   }): Promise<{ transcription: string; model: string }> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 35000);
+    const timer = window.setTimeout(() => controller.abort(), 50000);
 
     let res: Response;
     try {
@@ -319,8 +330,7 @@ export class GeminiService {
     }
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Transcription failed with status ${res.status}`);
+      throw new Error(await extractHttpError(res, 'Audio Transcription'));
     }
 
     return await res.json();
@@ -334,10 +344,11 @@ export class GeminiService {
     voiceName?: string;
   }): Promise<{ audioBase64: string; mimeType: string; model: string }> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 25000);
+    const timer = window.setTimeout(() => controller.abort(), 30000);
 
+    let res: Response;
     try {
-      const res = await fetch('/api/gemini/tts', {
+      res = await fetch('/api/gemini/tts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -345,15 +356,19 @@ export class GeminiService {
         body: JSON.stringify(params),
         signal: controller.signal,
       });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `Speech synthesis failed with status ${res.status}`);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error('Voice synthesis timed out. Please try again.');
       }
-
-      return await res.json();
+      throw new Error('Network error reaching voice synthesis service.');
     } finally {
       window.clearTimeout(timer);
     }
+
+    if (!res.ok) {
+      throw new Error(await extractHttpError(res, 'Speech synthesis'));
+    }
+
+    return await res.json();
   }
 }

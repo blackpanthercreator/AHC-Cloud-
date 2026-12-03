@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -9,8 +10,27 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = parseInt(process.env.PORT || '3000', 10);
-const isProd = process.env.NODE_ENV === 'production';
+const distDir = path.resolve(__dirname, 'dist');
+const distIndex = path.join(distDir, 'index.html');
+
+function resolvePort(): number {
+  const portFlagIdx = process.argv.findIndex((arg) => arg === '--port' || arg === '-p');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const parsed = parseInt(process.argv[portFlagIdx + 1], 10);
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  const portEq = process.argv.find((arg) => arg.startsWith('--port='));
+  if (portEq) {
+    const parsed = parseInt(portEq.split('=')[1], 10);
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return parseInt(process.env.PORT || '3000', 10) || 3000;
+}
+
+const PORT = resolvePort();
+const isProd =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.npm_lifecycle_event === 'start' && fs.existsSync(distIndex));
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -288,7 +308,13 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
   // 3. Inspect URL and Query Strings
   const fullUrl = req.originalUrl || req.url;
-  const urlThreat = checkStringForThreats(decodeURIComponent(fullUrl));
+  let decodedUrl = fullUrl;
+  try {
+    decodedUrl = decodeURIComponent(fullUrl);
+  } catch {
+    decodedUrl = fullUrl;
+  }
+  const urlThreat = checkStringForThreats(decodedUrl);
   if (urlThreat) {
     if (urlThreat.threat.includes('SQL')) firewallStats.blockedByType.sqli++;
     else if (urlThreat.threat.includes('XSS')) firewallStats.blockedByType.xss++;
@@ -436,7 +462,11 @@ app.post('/api/security/test-probe', (req: Request, res: Response) => {
 // =========================================================================
 
 // Server-side Gemini initialization with required User-Agent header
-const apiKey = process.env.GEMINI_API_KEY || '';
+function getGeminiApiKey(): string {
+  return (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
+}
+
+const apiKey = getGeminiApiKey();
 const ai = new GoogleGenAI({
   apiKey,
   apiVersion: 'v1beta',
@@ -456,6 +486,25 @@ const aiDefault = new GoogleGenAI({
     },
   },
 });
+
+function getClients(): { beta: GoogleGenAI; def: GoogleGenAI; key: string } {
+  const currentKey = getGeminiApiKey();
+  if (currentKey && currentKey !== apiKey) {
+    return {
+      key: currentKey,
+      beta: new GoogleGenAI({
+        apiKey: currentKey,
+        apiVersion: 'v1beta',
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      }),
+      def: new GoogleGenAI({
+        apiKey: currentKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      }),
+    };
+  }
+  return { beta: ai, def: aiDefault, key: currentKey || apiKey };
+}
 
 // Helper for delay
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -569,9 +618,10 @@ function parseGeminiError(err: any): { status: number; message: string } {
 
 // Health check endpoint
 app.get('/api/gemini/health', (_req, res) => {
+  const { key } = getClients();
   res.json({
     status: 'ok',
-    hasKey: !!apiKey,
+    hasKey: !!key,
     models: {
       defaultChat: 'gemini-4-hydrogen',
       fastChat: 'gemini-3.1-flash-lite',
@@ -590,7 +640,8 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
       return res.status(400).json({ error: 'Messages array is required.' });
     }
 
-    if (!apiKey) {
+    const { beta, def, key } = getClients();
+    if (!key) {
       return res.status(500).json({
         error: 'GEMINI_API_KEY is not configured on the server.',
       });
@@ -602,41 +653,66 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
     }
 
     const preferredModel = resolveChatModel(model);
-    // Fast-fail across distinct models so transient 503/latency on primary model switches swiftly without 60s stalls
-    const attempts: Array<{ client: GoogleGenAI; model: string }> =
+    const requestedLevel = typeof thinkingLevel === 'string' ? thinkingLevel.toUpperCase() : 'MEDIUM';
+
+    // Smart attempt plan: try preferred model with sufficient budget, then fast reliable fallback without hanging >50s
+    const attempts: Array<{ client: GoogleGenAI; model: string; levelOverride?: string; timeoutMs: number }> =
       preferredModel === 'gemini-4-hydrogen'
         ? [
-            { client: ai, model: 'gemini-4-hydrogen' },
-            { client: ai, model: 'gemini-3.1-flash-lite' },
-            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
-            { client: aiDefault, model: 'gemini-4-hydrogen' },
+            {
+              client: beta,
+              model: 'gemini-4-hydrogen',
+              levelOverride: requestedLevel,
+              timeoutMs: requestedLevel === 'XHIGH' ? 24000 : requestedLevel === 'HIGH' ? 18000 : 15000,
+            },
+            {
+              client: beta,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: requestedLevel === 'XHIGH' ? 'HIGH' : requestedLevel,
+              timeoutMs: 16000,
+            },
+            {
+              client: def,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: 'MEDIUM',
+              timeoutMs: 14000,
+            },
           ]
         : [
-            { client: ai, model: 'gemini-3.1-flash-lite' },
-            { client: aiDefault, model: 'gemini-3.1-flash-lite' },
-            { client: ai, model: 'gemini-4-hydrogen' },
+            {
+              client: beta,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: requestedLevel,
+              timeoutMs: 18000,
+            },
+            {
+              client: def,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: 'MEDIUM',
+              timeoutMs: 15000,
+            },
+            {
+              client: beta,
+              model: 'gemini-4-hydrogen',
+              levelOverride: requestedLevel,
+              timeoutMs: 18000,
+            },
           ];
 
     let replyText = '';
     let actualModel = preferredModel;
-    let effectiveThinkingLevel: ThinkingLevel = resolveThinkingLevel(preferredModel, thinkingLevel);
+    let effectiveThinkingLevel: ThinkingLevel = resolveThinkingLevel(preferredModel, requestedLevel);
     let switched = false;
     let lastErr: any = null;
 
     for (let i = 0; i < attempts.length; i++) {
-      const { client, model: candidateModel } = attempts[i];
+      const { client, model: candidateModel, levelOverride, timeoutMs } = attempts[i];
       if (i > 0) {
-        const jitter = Math.floor(Math.random() * 150);
-        await delay(300 * i + jitter);
+        const jitter = Math.floor(Math.random() * 120);
+        await delay(200 * i + jitter);
       }
 
-      const candidateThinking = resolveThinkingLevel(candidateModel, thinkingLevel);
-      const timeoutMs =
-        candidateModel === 'gemini-4-hydrogen'
-          ? candidateThinking === ThinkingLevel.XHIGH
-            ? 22000
-            : 14000
-          : 15000;
+      const candidateThinking = resolveThinkingLevel(candidateModel, levelOverride || requestedLevel);
 
       const candidateConfig: Record<string, any> = {
         thinkingConfig: {
@@ -704,7 +780,8 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
       return res.status(400).json({ error: 'Audio data is required.' });
     }
 
-    if (!apiKey) {
+    const { beta, def, key } = getClients();
+    if (!key) {
       return res.status(500).json({
         error: 'GEMINI_API_KEY is not configured on the server.',
       });
@@ -742,11 +819,9 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
       'Transcribe this audio recording accurately word-for-word. If medical terminology, medicine names, dosages, clinical symptoms, or Urdu/English terms are spoken, format them accurately with standard clinical terminology. If the audio is silent or unintelligible, return an empty string.';
 
     const transcribeAttempts: Array<{ client: GoogleGenAI; model: string }> = [
-      { client: ai, model: 'gemini-3.5-transcribe' },
-      { client: aiDefault, model: 'gemini-3.5-transcribe' },
-      { client: ai, model: 'gemini-4-hydrogen' },
-      { client: ai, model: 'gemini-3.1-flash-lite' },
-      { client: aiDefault, model: 'gemini-3.1-flash-lite' },
+      { client: beta, model: 'gemini-3.5-transcribe' },
+      { client: def, model: 'gemini-3.5-transcribe' },
+      { client: beta, model: 'gemini-3.1-flash-lite' },
     ];
 
     let transcription = '';
@@ -757,7 +832,7 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
     for (let i = 0; i < transcribeAttempts.length; i++) {
       const { client, model: candidateModel } = transcribeAttempts[i];
       if (i > 0) {
-        await delay(250);
+        await delay(200);
       }
 
       try {
@@ -767,14 +842,17 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
             parts: [audioPart, { text: instructionPrompt }],
           },
           config: {
-            abortSignal: AbortSignal.timeout(20000),
+            abortSignal: AbortSignal.timeout(16000),
           },
         });
 
-        transcription = extractTextFromResponse(response);
+        const candidateText = extractTextFromResponse(response);
         usedModel = candidateModel;
         succeeded = true;
-        break;
+        if (candidateText) {
+          transcription = candidateText;
+          break;
+        }
       } catch (err: any) {
         lastErr = err;
         console.warn(`[Gemini Transcribe] Attempt ${i + 1} (${candidateModel}) failed:`, err?.message || err);
@@ -814,7 +892,8 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
       return res.status(400).json({ error: 'Text is required for speech synthesis.' });
     }
 
-    if (!apiKey) {
+    const { beta, key } = getClients();
+    if (!key) {
       return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     }
 
@@ -824,7 +903,8 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
     let base64Audio = '';
     let lastErr: any = null;
 
-    for (const client of [ai, aiDefault]) {
+    // Note: gemini-3.8-flash-lite-tts requires v1beta client
+    for (const client of [beta]) {
       try {
         const response = await client.models.generateContent({
           model: 'gemini-3.8-flash-lite-tts',
@@ -879,29 +959,46 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
   }
 });
 
+// Ensure unknown API routes always return clean JSON 404 before SPA fallback
+app.all('/api/*', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
 // Vite middleware in dev or static files in production
 async function startServer() {
   const httpServer = http.createServer(app);
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: { server: httpServer },
-      },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: { server: httpServer },
+        },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } catch (viteErr) {
+      if (fs.existsSync(distIndex)) {
+        console.warn('[Server] Vite dev middleware unavailable, serving dist/ static bundle:', viteErr);
+        app.use(express.static(distDir));
+        app.get('*', (_req, res) => {
+          res.sendFile(distIndex);
+        });
+      } else {
+        throw viteErr;
+      }
+    }
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.use(express.static(distDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.sendFile(distIndex);
     });
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`AHC Cloud Hospital Full-Stack Server with Active Military WAF Shield running on http://0.0.0.0:${PORT}`);
+    console.log(`AHC Cloud Hospital Full-Stack Server with Active Military WAF Shield running on http://0.0.0.0:${PORT} (mode=${isProd ? 'production' : 'development'})`);
   });
 }
 

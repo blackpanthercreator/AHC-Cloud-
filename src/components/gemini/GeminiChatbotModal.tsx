@@ -55,7 +55,7 @@ const CLINICAL_ROLES: AssistantRole[] = [
 ];
 
 function getDefaultReasoningForRole(role: AssistantRole): ReasoningLevel {
-  return CLINICAL_ROLES.includes(role) ? 'XHIGH' : 'HIGH';
+  return CLINICAL_ROLES.includes(role) ? 'HIGH' : 'MEDIUM';
 }
 
 export function GeminiChatbotModal({
@@ -96,6 +96,7 @@ export function GeminiChatbotModal({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastAutoSentPromptRef = useRef<string | null>(null);
   const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackObjectUrlRef = useRef<string | null>(null);
 
   const {
     isRecording,
@@ -115,6 +116,14 @@ export function GeminiChatbotModal({
         // ignore
       }
       playbackAudioRef.current = null;
+    }
+    if (playbackObjectUrlRef.current) {
+      try {
+        URL.revokeObjectURL(playbackObjectUrlRef.current);
+      } catch {
+        // ignore
+      }
+      playbackObjectUrlRef.current = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -175,10 +184,20 @@ export function GeminiChatbotModal({
         voiceName: 'Kore',
       });
       if (tts.audioBase64) {
-        const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
+        const binaryString = window.atob(tts.audioBase64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: tts.mimeType || 'audio/wav' });
+        const objectUrl = URL.createObjectURL(blob);
+        playbackObjectUrlRef.current = objectUrl;
+
+        const audio = new Audio(objectUrl);
         playbackAudioRef.current = audio;
-        audio.onended = () => setSpeakingMessageId(null);
-        audio.onerror = () => setSpeakingMessageId(null);
+        audio.onended = () => stopVoicePlayback();
+        audio.onerror = () => stopVoicePlayback();
         await audio.play();
         return;
       }
@@ -204,7 +223,12 @@ export function GeminiChatbotModal({
 
   const handleSendMessage = async (
     textToSend?: string,
-    opts?: { roleOverride?: AssistantRole; thinkingOverride?: ReasoningLevel; speakReply?: boolean }
+    opts?: {
+      roleOverride?: AssistantRole;
+      thinkingOverride?: ReasoningLevel;
+      speakReply?: boolean;
+      historyOverride?: ChatMessage[];
+    }
   ) => {
     const query = (textToSend !== undefined ? textToSend : inputPrompt).trim();
     if (!query || isLoading) return;
@@ -215,6 +239,13 @@ export function GeminiChatbotModal({
     setErrorMessage(null);
     setInputPrompt('');
 
+    const baseHistory = opts?.historyOverride ?? messages;
+    // Strip trailing unanswered user prompts from previous failed attempts so each new query starts cleanly
+    const cleanedBase = [...baseHistory];
+    while (cleanedBase.length > 0 && cleanedBase[cleanedBase.length - 1].role === 'user') {
+      cleanedBase.pop();
+    }
+
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
       role: 'user',
@@ -222,12 +253,11 @@ export function GeminiChatbotModal({
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    const newHistory = [...messages, userMsg];
+    const newHistory = [...cleanedBase, userMsg];
     setMessages(newHistory);
     setIsLoading(true);
 
     try {
-      // Send recent multi-turn thread (excluding consecutive failed trailing errors cleanly)
       const chatPayload = newHistory.slice(-24).map((m) => ({
         role: m.role,
         content: m.content,
@@ -754,8 +784,8 @@ export function GeminiChatbotModal({
                   type="button"
                   onClick={() => {
                     const lastUserMsg = messages[messages.length - 1];
-                    setMessages((prev) => prev.slice(0, -1));
-                    handleSendMessage(lastUserMsg.content);
+                    const priorHistory = messages.slice(0, -1);
+                    handleSendMessage(lastUserMsg.content, { historyOverride: priorHistory });
                   }}
                   className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
                 >
@@ -764,6 +794,7 @@ export function GeminiChatbotModal({
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => {
                   setErrorMessage(null);
                   resetAudio();
@@ -786,10 +817,12 @@ export function GeminiChatbotModal({
               </span>
             </div>
             <button
+              type="button"
+              disabled={isTranscribing}
               onClick={handleToggleVoiceInput}
-              className="bg-rose-600 text-white font-bold px-3 py-1 rounded-lg text-xs hover:bg-rose-700 transition-colors shadow-xs"
+              className="bg-rose-600 text-white font-bold px-3 py-1 rounded-lg text-xs hover:bg-rose-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
             >
-              Stop & Transcribe
+              Stop &amp; Transcribe
             </button>
           </div>
         )}

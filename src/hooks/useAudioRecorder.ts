@@ -60,6 +60,9 @@ export function useAudioRecorder() {
       if (!AudioCtx) return;
 
       const audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        void audioCtx.resume().catch(() => {});
+      }
       audioContextRef.current = audioCtx;
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
@@ -204,6 +207,17 @@ export function useAudioRecorder() {
     return new Promise((resolve, reject) => {
       const recorder = mediaRecorderRef.current;
       if (!recorder || recorder.state === 'inactive') {
+        const bufferedMime = mimeTypeRef.current || 'audio/webm';
+        const bufferedBlob = new Blob(chunksRef.current, { type: bufferedMime });
+        if (bufferedBlob.size >= 32) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            resolve({ blob: bufferedBlob, base64: reader.result as string, mimeType: bufferedMime });
+          };
+          reader.onerror = () => reject(new Error('Failed to read recorded audio'));
+          reader.readAsDataURL(bufferedBlob);
+          return;
+        }
         reject(new Error('Recorder is not active.'));
         return;
       }
