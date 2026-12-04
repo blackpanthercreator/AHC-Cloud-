@@ -74,8 +74,21 @@ export function GeminiChatbotModal({
     const saved = localStorage.getItem('ahc_gemini_chat_history');
     if (saved) {
       try {
-        return JSON.parse(saved);
-      } catch (e) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (m): m is ChatMessage =>
+              Boolean(
+                m &&
+                  typeof m === 'object' &&
+                  typeof m.id === 'string' &&
+                  (m.role === 'user' || m.role === 'model') &&
+                  typeof m.content === 'string' &&
+                  m.content.trim().length > 0
+              )
+          );
+        }
+      } catch {
         return [];
       }
     }
@@ -95,8 +108,15 @@ export function GeminiChatbotModal({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastAutoSentPromptRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const messagesRef = useRef<ChatMessage[]>(messages);
   const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
   const playbackObjectUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   const {
     isRecording,
@@ -142,14 +162,27 @@ export function GeminiChatbotModal({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Handle modal open/close lifecycle cleanly
   useEffect(() => {
     if (isOpen) {
-      scrollToBottom();
       setTimeout(() => textareaRef.current?.focus(), 100);
     } else {
       lastAutoSentPromptRef.current = null;
       setErrorMessage(null);
       stopVoicePlayback();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      requestIdRef.current++;
+      setIsLoading(false);
+    }
+  }, [isOpen]);
+
+  // Auto-scroll when messages or loading state update while open
+  useEffect(() => {
+    if (isOpen) {
+      scrollToBottom();
     }
   }, [isOpen, messages, isLoading]);
 
@@ -228,10 +261,12 @@ export function GeminiChatbotModal({
       thinkingOverride?: ReasoningLevel;
       speakReply?: boolean;
       historyOverride?: ChatMessage[];
+      force?: boolean;
     }
   ) => {
     const query = (textToSend !== undefined ? textToSend : inputPrompt).trim();
-    if (!query || isLoading) return;
+    if (!query) return;
+    if (isLoading && !opts?.force) return;
 
     const activeRole = opts?.roleOverride || selectedRole;
     const activeThinking = opts?.thinkingOverride || thinkingLevel;
@@ -239,10 +274,21 @@ export function GeminiChatbotModal({
     setErrorMessage(null);
     setInputPrompt('');
 
-    const baseHistory = opts?.historyOverride ?? messages;
-    // Strip trailing unanswered user prompts from previous failed attempts so each new query starts cleanly
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const currentRequestId = ++requestIdRef.current;
+
+    const baseHistory = opts?.historyOverride ?? messagesRef.current;
+    // Strip trailing unanswered user prompts or prior error placeholders before sending
     const cleanedBase = [...baseHistory];
-    while (cleanedBase.length > 0 && cleanedBase[cleanedBase.length - 1].role === 'user') {
+    while (
+      cleanedBase.length > 0 &&
+      (cleanedBase[cleanedBase.length - 1].role === 'user' ||
+        cleanedBase[cleanedBase.length - 1].id.startsWith('err-'))
+    ) {
       cleanedBase.pop();
     }
 
@@ -254,21 +300,28 @@ export function GeminiChatbotModal({
     };
 
     const newHistory = [...cleanedBase, userMsg];
+    messagesRef.current = newHistory;
     setMessages(newHistory);
     setIsLoading(true);
 
     try {
-      const chatPayload = newHistory.slice(-24).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
+      const chatPayload = newHistory
+        .filter((m) => !m.id.startsWith('err-') && m.content.trim().length > 0)
+        .slice(-24)
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+        }));
 
       const res = await GeminiService.sendChatMessage({
         messages: chatPayload,
         systemInstruction: buildHospitalAwareSystemInstruction(activeRole),
         model: selectedModel,
         thinkingLevel: activeThinking,
+        signal: controller.signal,
       });
+
+      if (requestIdRef.current !== currentRequestId) return;
 
       const aiMsg: ChatMessage = {
         id: `gem-${Date.now()}`,
@@ -279,16 +332,32 @@ export function GeminiChatbotModal({
         thinkingLevelUsed: res.thinkingLevel || activeThinking,
       };
 
-      setMessages((prev) => [...prev, aiMsg]);
+      const nextHistory = [...newHistory, aiMsg];
+      messagesRef.current = nextHistory;
+      setMessages(nextHistory);
 
       if ((opts?.speakReply || autoSpeak) && res.reply) {
         void speakMessage(aiMsg.id, res.reply);
       }
     } catch (err: any) {
+      if (err?.name === 'CallerAbortError' || requestIdRef.current !== currentRequestId) return;
       console.error('Chat error:', err);
-      setErrorMessage(err.message || 'Failed to communicate with Gemini AI.');
+      const errText = err?.message || 'Failed to communicate with Gemini AI.';
+      setErrorMessage(errText);
+      const errorReplyMsg: ChatMessage = {
+        id: `err-${Date.now()}`,
+        role: 'model',
+        content: `Unable to get an AI response: ${errText}`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      const nextHistory = [...newHistory, errorReplyMsg];
+      messagesRef.current = nextHistory;
+      setMessages(nextHistory);
     } finally {
-      setIsLoading(false);
+      if (requestIdRef.current === currentRequestId) {
+        abortControllerRef.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -301,7 +370,11 @@ export function GeminiChatbotModal({
       const levelToUse = getDefaultReasoningForRole(roleToUse);
       setSelectedRole(roleToUse);
       setThinkingLevel(levelToUse);
-      handleSendMessage(trimmed, { roleOverride: roleToUse, thinkingOverride: levelToUse });
+      void handleSendMessage(trimmed, {
+        roleOverride: roleToUse,
+        thinkingOverride: levelToUse,
+        force: true,
+      });
     }
   }, [isOpen, initialPrompt, initialRole]);
 
@@ -348,6 +421,13 @@ export function GeminiChatbotModal({
   };
 
   const handleClearHistory = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    requestIdRef.current++;
+    setIsLoading(false);
+    messagesRef.current = [];
     setMessages([]);
     setErrorMessage(null);
     localStorage.removeItem('ahc_gemini_chat_history');
@@ -636,6 +716,7 @@ export function GeminiChatbotModal({
           ) : (
             messages.map((m, idx) => {
               const isUser = m.role === 'user';
+              const isErrorBubble = !isUser && m.id.startsWith('err-');
               return (
                 <div
                   key={`${m.id}-${idx}`}
@@ -645,16 +726,26 @@ export function GeminiChatbotModal({
                     className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold shadow-xs ${
                       isUser
                         ? 'bg-teal-700 text-white'
+                        : isErrorBubble
+                        ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
                         : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
                     }`}
                   >
-                    {isUser ? <User className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                    {isUser ? (
+                      <User className="w-4 h-4" />
+                    ) : isErrorBubble ? (
+                      <AlertCircle className="w-4 h-4" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
                   </div>
 
                   <div
                     className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-xs ${
                       isUser
                         ? 'bg-teal-700 text-white rounded-tr-xs'
+                        : isErrorBubble
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-800 rounded-tl-xs'
                         : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-tl-xs'
                     }`}
                   >
@@ -663,6 +754,8 @@ export function GeminiChatbotModal({
                       <span className="font-semibold">
                         {isUser
                           ? 'You'
+                          : isErrorBubble
+                          ? 'AI Service Notice'
                           : `Gemini AI (${m.modelUsed || selectedModel}${
                               m.thinkingLevelUsed ? ` • ${m.thinkingLevelUsed}` : ''
                             })`}
@@ -675,8 +768,26 @@ export function GeminiChatbotModal({
                       {m.content}
                     </div>
 
+                    {/* Retry button for inline error bubble */}
+                    {isErrorBubble && idx > 0 && messages[idx - 1]?.role === 'user' && (
+                      <div className="mt-2.5 pt-2 border-t border-rose-200/70 dark:border-rose-800/60 flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const lastUserMsg = messages[idx - 1];
+                            const priorHistory = messages.slice(0, idx - 1);
+                            handleSendMessage(lastUserMsg.content, { historyOverride: priorHistory });
+                          }}
+                          className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Retry Question</span>
+                        </button>
+                      </div>
+                    )}
+
                     {/* Bottom action icons for model messages */}
-                    {!isUser && (
+                    {!isUser && !isErrorBubble && (
                       <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2 text-[10px] text-slate-400">
                         <span className="font-mono text-[9px] text-teal-600 dark:text-teal-400 uppercase font-semibold">
                           AHC Clinical Assist

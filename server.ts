@@ -156,8 +156,15 @@ const rateLimitMap = new Map<string, RateLimitBucket>();
 
 const rateLimiterMiddleware = (maxReq = 150, windowMs = 60000) => {
   return (req: Request, res: Response, next: NextFunction) => {
-    // Skip static assets
-    if (req.path.startsWith('/@') || req.path.startsWith('/src') || req.path.startsWith('/node_modules')) {
+    // Skip static assets and service worker files
+    if (
+      req.path.startsWith('/@') ||
+      req.path.startsWith('/src') ||
+      req.path.startsWith('/node_modules') ||
+      req.path.startsWith('/assets') ||
+      req.path.startsWith('/dev-dist') ||
+      /\.(svg|png|jpe?g|ico|css|js|woff2?|json)$/i.test(req.path)
+    ) {
       return next();
     }
 
@@ -463,13 +470,14 @@ app.post('/api/security/test-probe', (req: Request, res: Response) => {
 
 // Server-side Gemini initialization with required User-Agent header
 function getGeminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
+  return (process.env.GEMINI_API_KEY || process.env.API_KEY || process.env.GOOGLE_API_KEY || '').trim();
 }
 
 const apiKey = getGeminiApiKey();
-const ai = new GoogleGenAI({
+
+// Default client for standard generateContent calls (chat & transcription)
+const aiDefault = new GoogleGenAI({
   apiKey,
-  apiVersion: 'v1beta',
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
@@ -477,9 +485,10 @@ const ai = new GoogleGenAI({
   },
 });
 
-// Secondary default client fallback in case any model resolves via default API version
-const aiDefault = new GoogleGenAI({
+// Dedicated v1beta client for TTS (speechMetadata & speechConfig require v1beta) and secondary fallback
+const ttsAi = new GoogleGenAI({
   apiKey,
+  apiVersion: 'v1beta',
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
@@ -492,18 +501,18 @@ function getClients(): { beta: GoogleGenAI; def: GoogleGenAI; key: string } {
   if (currentKey && currentKey !== apiKey) {
     return {
       key: currentKey,
+      def: new GoogleGenAI({
+        apiKey: currentKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      }),
       beta: new GoogleGenAI({
         apiKey: currentKey,
         apiVersion: 'v1beta',
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
       }),
-      def: new GoogleGenAI({
-        apiKey: currentKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-      }),
     };
   }
-  return { beta: ai, def: aiDefault, key: currentKey || apiKey };
+  return { beta: ttsAi, def: aiDefault, key: currentKey || apiKey };
 }
 
 // Helper for delay
@@ -582,7 +591,7 @@ function parseGeminiError(err: any): { status: number; message: string } {
   if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
     return {
       status: 504,
-      message: 'AI reasoning timed out while waiting for a response. Please retry or switch to Standard/Low reasoning.',
+      message: 'AI reasoning timed out while waiting for a response. Please retry or switch to Balanced/Low reasoning.',
     };
   }
 
@@ -602,6 +611,12 @@ function parseGeminiError(err: any): { status: number; message: string } {
 
   if (status === 404 || rawMessage.includes('NOT_FOUND')) {
     return { status: 404, message: `Requested AI model was not found: ${message}` };
+  }
+  if (status === 400 && rawMessage.includes('API_KEY_INVALID')) {
+    return {
+      status: 400,
+      message: 'Gemini API key is invalid. Please check your GEMINI_API_KEY in Settings > Secrets.',
+    };
   }
   if (status === 403 || rawMessage.includes('PERMISSION_DENIED')) {
     return { status: 403, message: 'Gemini API key permission denied. Please verify your API key in Settings > Secrets.' };
@@ -642,8 +657,9 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
 
     const { beta, def, key } = getClients();
     if (!key) {
-      return res.status(500).json({
-        error: 'GEMINI_API_KEY is not configured on the server.',
+      return res.status(503).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Please add your Gemini API key in Settings > Secrets and refresh the app.',
       });
     }
 
@@ -655,47 +671,59 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
     const preferredModel = resolveChatModel(model);
     const requestedLevel = typeof thinkingLevel === 'string' ? thinkingLevel.toUpperCase() : 'MEDIUM';
 
-    // Smart attempt plan: try preferred model with sufficient budget, then fast reliable fallback without hanging >50s
-    const attempts: Array<{ client: GoogleGenAI; model: string; levelOverride?: string; timeoutMs: number }> =
+    // Smart attempt plan: try requested model with bounded latency timeout, then fast gemini-3.1-flash-lite fallback
+    const attempts: Array<{
+      client: GoogleGenAI;
+      model: string;
+      levelOverride?: string;
+      timeoutMs: number;
+    }> =
       preferredModel === 'gemini-4-hydrogen'
         ? [
             {
-              client: beta,
+              client: def,
               model: 'gemini-4-hydrogen',
               levelOverride: requestedLevel,
-              timeoutMs: requestedLevel === 'XHIGH' ? 24000 : requestedLevel === 'HIGH' ? 18000 : 15000,
-            },
-            {
-              client: beta,
-              model: 'gemini-3.1-flash-lite',
-              levelOverride: requestedLevel === 'XHIGH' ? 'HIGH' : requestedLevel,
-              timeoutMs: 16000,
+              timeoutMs:
+                requestedLevel === 'XHIGH'
+                  ? 20000
+                  : requestedLevel === 'HIGH'
+                  ? 14000
+                  : requestedLevel === 'MEDIUM'
+                  ? 10000
+                  : 8500,
             },
             {
               client: def,
               model: 'gemini-3.1-flash-lite',
-              levelOverride: 'MEDIUM',
+              levelOverride: requestedLevel === 'XHIGH' || requestedLevel === 'HIGH' ? 'MEDIUM' : 'LOW',
               timeoutMs: 14000,
+            },
+            {
+              client: beta,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: 'LOW',
+              timeoutMs: 12000,
             },
           ]
         : [
             {
-              client: beta,
+              client: def,
               model: 'gemini-3.1-flash-lite',
               levelOverride: requestedLevel,
-              timeoutMs: 18000,
+              timeoutMs: 14000,
+            },
+            {
+              client: beta,
+              model: 'gemini-3.1-flash-lite',
+              levelOverride: 'LOW',
+              timeoutMs: 12000,
             },
             {
               client: def,
-              model: 'gemini-3.1-flash-lite',
-              levelOverride: 'MEDIUM',
-              timeoutMs: 15000,
-            },
-            {
-              client: beta,
               model: 'gemini-4-hydrogen',
               levelOverride: requestedLevel,
-              timeoutMs: 18000,
+              timeoutMs: 14000,
             },
           ];
 
@@ -739,13 +767,17 @@ app.post('/api/gemini/chat', rateLimiterMiddleware(40, 60000), async (req, res) 
         }
       } catch (err: any) {
         lastErr = err;
+        const parsed = parseGeminiError(err);
         console.warn(
           `[Gemini API] Attempt ${i + 1} with ${candidateModel} (${candidateThinking}) failed:`,
           err?.message || err
         );
-        const parsed = parseGeminiError(err);
-        // Stop immediately on credential/bad-request errors (but continue on 404/503/504/429 to try fallback model/version)
-        if (parsed.status === 400 || parsed.status === 401 || parsed.status === 403) {
+        // Stop immediately on invalid key / permission errors
+        if (
+          parsed.status === 401 ||
+          parsed.status === 403 ||
+          (parsed.status === 400 && parsed.message.includes('API key'))
+        ) {
           break;
         }
       }
@@ -782,8 +814,9 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
 
     const { beta, def, key } = getClients();
     if (!key) {
-      return res.status(500).json({
-        error: 'GEMINI_API_KEY is not configured on the server.',
+      return res.status(503).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Please add your Gemini API key in Settings > Secrets and refresh the app.',
       });
     }
 
@@ -819,9 +852,9 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
       'Transcribe this audio recording accurately word-for-word. If medical terminology, medicine names, dosages, clinical symptoms, or Urdu/English terms are spoken, format them accurately with standard clinical terminology. If the audio is silent or unintelligible, return an empty string.';
 
     const transcribeAttempts: Array<{ client: GoogleGenAI; model: string }> = [
-      { client: beta, model: 'gemini-3.5-transcribe' },
       { client: def, model: 'gemini-3.5-transcribe' },
-      { client: beta, model: 'gemini-3.1-flash-lite' },
+      { client: beta, model: 'gemini-3.5-transcribe' },
+      { client: def, model: 'gemini-3.1-flash-lite' },
     ];
 
     let transcription = '';
@@ -842,7 +875,7 @@ app.post('/api/gemini/transcribe', rateLimiterMiddleware(40, 60000), async (req,
             parts: [audioPart, { text: instructionPrompt }],
           },
           config: {
-            abortSignal: AbortSignal.timeout(16000),
+            abortSignal: AbortSignal.timeout(30000),
           },
         });
 
@@ -894,7 +927,10 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
 
     const { beta, key } = getClients();
     if (!key) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+      return res.status(503).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Please add your Gemini API key in Settings > Secrets and refresh the app.',
+      });
     }
 
     const cleanText = text.trim().slice(0, 2500);
@@ -928,7 +964,7 @@ app.post('/api/gemini/tts', rateLimiterMiddleware(40, 60000), async (req, res) =
                 prebuiltVoiceConfig: { voiceName: selectedVoice },
               },
             },
-            abortSignal: AbortSignal.timeout(20000),
+            abortSignal: AbortSignal.timeout(25000),
           },
         });
 
@@ -971,13 +1007,34 @@ async function startServer() {
   if (!isProd) {
     try {
       const { createServer: createViteServer } = await import('vite');
+      const hmrDisabled = process.env.DISABLE_HMR === 'true';
       const vite = await createViteServer({
         server: {
           middlewareMode: true,
-          hmr: { server: httpServer },
+          allowedHosts: true,
+          ...(hmrDisabled ? { ws: false as const } : {}),
+          hmr: hmrDisabled ? false : { server: httpServer },
         },
         appType: 'spa',
       });
+      if (hmrDisabled) {
+        app.get('/@vite/client', async (_req, res, next) => {
+          try {
+            const result = await vite.transformRequest('/@vite/client');
+            if (result?.code) {
+              const patched = result.code
+                .replace('transport.connect(createHMRHandler(handleMessage));', '/* HMR disabled */')
+                .replace('throw new Error("send was called before connect");', 'return;')
+                .replace('throw new Error("invoke was called before connect");', 'return;');
+              res.setHeader('Content-Type', 'application/javascript');
+              return res.send(patched);
+            }
+          } catch {
+            // Fall through to Vite middleware
+          }
+          next();
+        });
+      }
       app.use(vite.middlewares);
     } catch (viteErr) {
       if (fs.existsSync(distIndex)) {

@@ -404,7 +404,7 @@ export default function App() {
           onSwitchRole={(role) => handleRoleSwitch(role)}
           onOpenGeminiChat={(role, prompt) => {
             if (role) setGeminiChatRole(role);
-            if (prompt) setGeminiChatPrompt(prompt);
+            setGeminiChatPrompt(prompt || '');
             setIsGeminiChatOpen(true);
           }}
           onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
@@ -434,6 +434,7 @@ export default function App() {
           isOpen={isGeminiTranscribeOpen}
           onClose={() => setIsGeminiTranscribeOpen(false)}
           onOpenChatWithText={(text) => {
+            setGeminiChatRole('clinical_consult');
             setGeminiChatPrompt(text);
             setIsGeminiChatOpen(true);
           }}
@@ -858,6 +859,7 @@ export default function App() {
       <GeminiFloatingWidget
         onOpenChat={(role) => {
           if (role) setGeminiChatRole(role);
+          setGeminiChatPrompt('');
           setIsGeminiChatOpen(true);
         }}
         onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}
@@ -880,7 +882,7 @@ export default function App() {
         onSwitchRole={(role) => handleRoleSwitch(role)}
         onOpenGeminiChat={(role, prompt) => {
           if (role) setGeminiChatRole(role);
-          if (prompt) setGeminiChatPrompt(prompt);
+          setGeminiChatPrompt(prompt || '');
           setIsGeminiChatOpen(true);
         }}
         onOpenTranscriber={() => setIsGeminiTranscribeOpen(true)}

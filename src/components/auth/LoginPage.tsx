@@ -333,7 +333,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && customerQuery.trim()) {
                       e.preventDefault();
-                      handleAskGemini(customerQuery);
+                      const q = customerQuery.trim();
+                      setCustomerQuery('');
+                      handleAskGemini(q);
                     }
                   }}
                   className="flex-1 min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-600 transition-all"
@@ -342,7 +344,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   type="button"
                   onClick={() => {
                     if (customerQuery.trim()) {
-                      handleAskGemini(customerQuery);
+                      const q = customerQuery.trim();
+                      setCustomerQuery('');
+                      handleAskGemini(q);
                     } else {
                       handleAskGemini('Can you give me an overview of AHC Cloud Medical & Healthcare Complex services and doctors?');
                     }

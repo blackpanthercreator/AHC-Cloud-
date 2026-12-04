@@ -265,9 +265,26 @@ export class GeminiService {
     systemInstruction?: string;
     model?: GeminiModel;
     thinkingLevel?: ReasoningLevel;
+    signal?: AbortSignal;
   }): Promise<{ reply: string; model: string; thinkingLevel?: ReasoningLevel; switched?: boolean }> {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 65000);
+    const { signal: externalSignal, ...payload } = params;
+    const timeoutController = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      timeoutController.abort();
+    }, 60000);
+
+    const onExternalAbort = () => timeoutController.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        window.clearTimeout(timer);
+        const abortErr = new Error('Request cancelled');
+        abortErr.name = 'CallerAbortError';
+        throw abortErr;
+      }
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
 
     let res: Response;
     try {
@@ -276,16 +293,22 @@ export class GeminiService {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(params),
-        signal: controller.signal,
+        body: JSON.stringify(payload),
+        signal: timeoutController.signal,
       });
     } catch (err: any) {
-      if (err?.name === 'AbortError') {
+      if (externalSignal?.aborted && !timedOut) {
+        const abortErr = new Error('Request cancelled');
+        abortErr.name = 'CallerAbortError';
+        throw abortErr;
+      }
+      if (err?.name === 'AbortError' || timedOut) {
         throw new Error('The AI request took too long to respond. Please try again or switch to Balanced/Fast reasoning.');
       }
       throw new Error('Network error reaching AHC Cloud AI server. Please check your connection and try again.');
     } finally {
       window.clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     }
 
     if (!res.ok) {
