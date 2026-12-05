@@ -25,13 +25,15 @@ import {
   PlusCircle,
   MinusCircle,
   Download,
+  LogOut,
 } from 'lucide-react';
 
 interface PharmacyDashboardProps {
   currentUser: StaffUser;
+  onLogout?: () => void;
 }
 
-export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUser }) => {
+export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUser, onLogout }) => {
   const [activeTab, setActiveTab] = useState<'inventory' | 'queue'>('inventory');
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [medicines, setMedicines] = useState<MedicineStock[]>([]);
@@ -246,30 +248,42 @@ export const PharmacyDashboard: React.FC<PharmacyDashboardProps> = ({ currentUse
           </div>
         </div>
 
-        {/* Tab Selector */}
-        <div className="flex items-center bg-slate-100 border border-slate-200/90 p-1.5 rounded-xl text-xs font-semibold w-full md:w-auto overflow-x-auto no-scrollbar">
-          <button
-            onClick={() => setActiveTab('inventory')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all duration-150 flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-              activeTab === 'inventory'
-                ? 'bg-teal-700 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Boxes className="w-4 h-4" />
-            <span>Stock Inventory ({medicines.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('queue')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'queue'
-                ? 'bg-teal-700 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>Dispensing Queue ({pendingDispense.length})</span>
-          </button>
+        {/* Tab Selector & Logout */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+          <div className="flex items-center bg-slate-100 border border-slate-200/90 p-1.5 rounded-xl text-xs font-semibold w-full sm:w-auto overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setActiveTab('inventory')}
+              className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all duration-150 flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                activeTab === 'inventory'
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Boxes className="w-4 h-4" />
+              <span>Stock Inventory ({medicines.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('queue')}
+              className={`flex-1 md:flex-none px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'queue'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>Dispensing Queue ({pendingDispense.length})</span>
+            </button>
+          </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center justify-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800 transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          )}
         </div>
       </div>
 

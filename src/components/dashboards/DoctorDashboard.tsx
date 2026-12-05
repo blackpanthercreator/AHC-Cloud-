@@ -21,13 +21,15 @@ import {
   AlertCircle,
   Sparkles,
   Bot,
+  LogOut,
 } from 'lucide-react';
 
 interface DoctorDashboardProps {
   currentUser: StaffUser;
+  onLogout?: () => void;
 }
 
-export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser }) => {
+export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser, onLogout }) => {
   const [tokens, setTokens] = useState<Token[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
@@ -266,6 +268,16 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ currentUser })
             <UserCheck className="w-4 h-4" />
             Call Next Patient ({waitingTokens.length})
           </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center justify-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800 transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          )}
         </div>
       </div>
 

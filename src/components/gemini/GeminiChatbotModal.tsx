@@ -27,6 +27,7 @@ import {
   Brain,
   Volume2,
   VolumeX,
+  WifiOff,
 } from 'lucide-react';
 import {
   GeminiService,
@@ -36,8 +37,10 @@ import {
   ReasoningLevel,
   ROLE_PRESETS,
   buildHospitalAwareSystemInstruction,
+  buildOfflineHospitalResponse,
 } from '../../services/gemini';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 
 interface GeminiChatbotModalProps {
   isOpen: boolean;
@@ -104,6 +107,7 @@ export function GeminiChatbotModal({
   const [showRoleSelector, setShowRoleSelector] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const isOnline = useOnlineStatus();
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -211,31 +215,34 @@ export function GeminiChatbotModal({
 
     setSpeakingMessageId(msgId);
 
-    try {
-      const tts = await GeminiService.synthesizeSpeech({
-        text: cleanText,
-        voiceName: 'Kore',
-      });
-      if (tts.audioBase64) {
-        const binaryString = window.atob(tts.audioBase64);
-        const len = binaryString.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-          bytes[i] = binaryString.charCodeAt(i);
-        }
-        const blob = new Blob([bytes], { type: tts.mimeType || 'audio/wav' });
-        const objectUrl = URL.createObjectURL(blob);
-        playbackObjectUrlRef.current = objectUrl;
+    const offlineNow = !isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (!offlineNow) {
+      try {
+        const tts = await GeminiService.synthesizeSpeech({
+          text: cleanText,
+          voiceName: 'Kore',
+        });
+        if (tts.audioBase64) {
+          const binaryString = window.atob(tts.audioBase64);
+          const len = binaryString.length;
+          const bytes = new Uint8Array(len);
+          for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: tts.mimeType || 'audio/wav' });
+          const objectUrl = URL.createObjectURL(blob);
+          playbackObjectUrlRef.current = objectUrl;
 
-        const audio = new Audio(objectUrl);
-        playbackAudioRef.current = audio;
-        audio.onended = () => stopVoicePlayback();
-        audio.onerror = () => stopVoicePlayback();
-        await audio.play();
-        return;
+          const audio = new Audio(objectUrl);
+          playbackAudioRef.current = audio;
+          audio.onended = () => stopVoicePlayback();
+          audio.onerror = () => stopVoicePlayback();
+          await audio.play();
+          return;
+        }
+      } catch {
+        // Fallback gracefully to browser SpeechSynthesis if available
       }
-    } catch {
-      // Fallback gracefully to browser SpeechSynthesis if available
     }
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -302,6 +309,28 @@ export function GeminiChatbotModal({
     const newHistory = [...cleanedBase, userMsg];
     messagesRef.current = newHistory;
     setMessages(newHistory);
+
+    const offlineNow = !isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (offlineNow) {
+      const offlineReply = buildOfflineHospitalResponse(query, activeRole);
+      const offlineMsg: ChatMessage = {
+        id: `offline-${Date.now()}`,
+        role: 'model',
+        content: offlineReply,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        modelUsed: 'offline-directory',
+      };
+      const nextHistory = [...newHistory, offlineMsg];
+      messagesRef.current = nextHistory;
+      setMessages(nextHistory);
+      abortControllerRef.current = null;
+      setIsLoading(false);
+      if ((opts?.speakReply || autoSpeak) && offlineReply) {
+        void speakMessage(offlineMsg.id, offlineReply);
+      }
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -408,6 +437,12 @@ export function GeminiChatbotModal({
         resetAudio();
       }
     } else {
+      if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        setErrorMessage(
+          'Voice dictation (Gemini 3.5 Transcribe) requires an internet connection. Type your question below to search the offline Hospital Directory.'
+        );
+        return;
+      }
       stopVoicePlayback();
       setErrorMessage(null);
       await startRecording();
@@ -494,12 +529,21 @@ export function GeminiChatbotModal({
                     ? 'AHC Cloud Hospital Help Desk'
                     : 'AHC Cloud Medical AI'}
                 </h3>
-                <span className="text-[10px] bg-white/10 text-teal-100 font-mono px-2 py-0.5 rounded-md border border-white/15 hidden md:inline-block shrink-0">
-                  Gemini 4 Hydrogen
-                </span>
+                {!isOnline ? (
+                  <span className="text-[10px] bg-amber-500/25 text-amber-100 font-bold px-2 py-0.5 rounded-md border border-amber-300/40 inline-flex items-center gap-1 shrink-0">
+                    <WifiOff className="w-3 h-3" />
+                    Offline Directory
+                  </span>
+                ) : (
+                  <span className="text-[10px] bg-white/10 text-teal-100 font-mono px-2 py-0.5 rounded-md border border-white/15 hidden md:inline-block shrink-0">
+                    Gemini 4 Hydrogen
+                  </span>
+                )}
               </div>
               <p className="text-[11px] sm:text-xs text-teal-100/80 font-medium truncate">
-                {selectedRole === 'hospital_info'
+                {!isOnline
+                  ? 'Offline Mode • Local hospital directory, doctors, fees & pharmacy stock'
+                  : selectedRole === 'hospital_info'
                   ? 'Ask about timings, doctors, fees & lab services'
                   : 'Clinical Reasoning & Consultation Hub'}
               </p>
@@ -680,6 +724,16 @@ export function GeminiChatbotModal({
           </div>
         )}
 
+        {/* Offline Mode Informational Banner */}
+        {!isOnline && (
+          <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 px-4 py-2 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 shrink-0">
+            <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>Offline Mode Active:</strong> Cached hospital timings, doctors, fees, pharmacy stock &amp; OPD queue counts are available locally. Full cloud AI reasoning resumes when online.
+            </span>
+          </div>
+        )}
+
         {/* Scrollable Chat Conversation Thread */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-slate-50/50 dark:bg-slate-900/50">
           {messages.length === 0 ? (
@@ -756,6 +810,8 @@ export function GeminiChatbotModal({
                           ? 'You'
                           : isErrorBubble
                           ? 'AI Service Notice'
+                          : m.modelUsed === 'offline-directory'
+                          ? 'Offline Hospital Reference (Local Cache)'
                           : `Gemini AI (${m.modelUsed || selectedModel}${
                               m.thinkingLevelUsed ? ` • ${m.thinkingLevelUsed}` : ''
                             })`}
@@ -790,7 +846,7 @@ export function GeminiChatbotModal({
                     {!isUser && !isErrorBubble && (
                       <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2 text-[10px] text-slate-400">
                         <span className="font-mono text-[9px] text-teal-600 dark:text-teal-400 uppercase font-semibold">
-                          AHC Clinical Assist
+                          {m.modelUsed === 'offline-directory' ? 'Offline Local Cache' : 'AHC Clinical Assist'}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1010,8 +1066,14 @@ export function GeminiChatbotModal({
           <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
             <span className="flex items-center gap-1">
               <Cpu className="w-3 h-3 text-teal-500" />
-              Model: <strong className="text-slate-600 dark:text-slate-300">{selectedModel}</strong>
-              &nbsp;• Audio: <strong className="text-slate-600 dark:text-slate-300">gemini-3.5-transcribe</strong>
+              Engine:{' '}
+              <strong className="text-slate-600 dark:text-slate-300">
+                {isOnline ? selectedModel : 'Offline Hospital Directory'}
+              </strong>
+              &nbsp;• Audio:{' '}
+              <strong className="text-slate-600 dark:text-slate-300">
+                {isOnline ? 'gemini-3.5-transcribe' : 'Requires Internet'}
+              </strong>
             </span>
             <span>Hospital decision support only. Confirm critical clinical actions.</span>
           </div>

@@ -21,8 +21,10 @@ import {
   Languages,
   ArrowRight,
   ClipboardCheck,
+  WifiOff,
 } from 'lucide-react';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { GeminiService } from '../../services/gemini';
 
 interface AudioTranscriberModalProps {
@@ -55,6 +57,7 @@ export function AudioTranscriberModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [outputTab, setOutputTab] = useState<'formatted' | 'raw'>('formatted');
+  const isOnline = useOnlineStatus();
 
   // Audio playback preview
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -85,6 +88,22 @@ export function AudioTranscriberModal({
       setPlaybackTime(0);
     }
   }, [audioBlob, uploadedFile]);
+
+  const [audioSrc, setAudioSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    const target: Blob | File | null =
+      activeTab === 'mic' && audioBlob ? audioBlob : activeTab === 'upload' && uploadedFile ? uploadedFile : null;
+    if (!target) {
+      setAudioSrc(null);
+      return;
+    }
+    const url = URL.createObjectURL(target);
+    setAudioSrc(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [activeTab, audioBlob, uploadedFile]);
 
   if (!isOpen) return null;
 
@@ -198,6 +217,13 @@ export function AudioTranscriberModal({
       mimeToUse = uploadedMime;
     }
 
+    if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setErrorMessage(
+        'You are currently offline. Your audio is preserved locally — reconnect to the internet and click Transcribe again.'
+      );
+      return;
+    }
+
     setErrorMessage(null);
     setIsTranscribing(true);
 
@@ -272,22 +298,6 @@ export function AudioTranscriberModal({
       }).catch((e) => console.warn('Audio playback prevented:', e));
     }
   };
-
-  const [audioSrc, setAudioSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    const target: Blob | File | null =
-      activeTab === 'mic' && audioBlob ? audioBlob : activeTab === 'upload' && uploadedFile ? uploadedFile : null;
-    if (!target) {
-      setAudioSrc(null);
-      return;
-    }
-    const url = URL.createObjectURL(target);
-    setAudioSrc(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [activeTab, audioBlob, uploadedFile]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -391,6 +401,15 @@ export function AudioTranscriberModal({
 
         {/* Content Area */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/50 dark:bg-slate-900/50">
+          {!isOnline && (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
+              <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                <strong>Offline Mode:</strong> You can record and preview audio locally. Internet access is required to run Gemini 3.5 cloud transcription.
+              </span>
+            </div>
+          )}
+
           {/* Tab 1: Live Microphone Recording Area */}
           {activeTab === 'mic' && (
             <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col items-center justify-center text-center">

@@ -225,7 +225,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               <span className="sm:hidden">Ask AI</span>
             </button>
 
-            <PWAInstallButton variant="light" />
+            <PWAInstallButton variant="light" alwaysVisible={true} label="Download Offline" />
             <ThemeToggle showLabel={true} />
           </div>
         </div>
@@ -445,6 +445,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                     <span>Access My Portal</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+
+                  <PWAInstallButton
+                    variant="outline"
+                    alwaysVisible={true}
+                    label="Download Offline Version App"
+                    className="w-full min-h-[42px]"
+                  />
                 </form>
               </div>
 

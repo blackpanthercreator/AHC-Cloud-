@@ -47,6 +47,7 @@ import {
   Receipt,
   FileSpreadsheet,
   Clock,
+  LogOut,
 } from 'lucide-react';
 import {
   SUPABASE_PROJECT_ID,
@@ -57,9 +58,10 @@ import {
 
 interface AdminDashboardProps {
   currentUser: StaffUser;
+  onLogout?: () => void;
 }
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onLogout }) => {
   const [activeTab, setActiveTab] = useState<
     'activities' | 'bookings' | 'queue' | 'financials' | 'expense_reports' | 'staff' | 'attendance' | 'saved_documents' | 'analytics' | 'settings' | 'firewall_security'
   >('activities');
@@ -306,6 +308,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                 <span>Financials</span>
               </button>
             </div>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex items-center justify-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800 transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Log Out</span>
+              </button>
+            )}
           </div>
         </div>
 

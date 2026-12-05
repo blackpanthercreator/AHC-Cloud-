@@ -35,14 +35,16 @@ import {
   Edit2,
   FlaskConical,
   Banknote,
+  LogOut,
 } from 'lucide-react';
 import { formatBillDate, formatBillTime } from '../../services/billingUtils';
 
 interface ReceptionistDashboardProps {
   currentUser: StaffUser;
+  onLogout?: () => void;
 }
 
-export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ currentUser }) => {
+export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ currentUser, onLogout }) => {
   const [activeTab, setActiveTab] = useState<
     'register' | 'tokens' | 'billing' | 'directory' | 'queue' | 'prescriptions' | 'lobby' | 'finance' | 'nursing' | 'saved_documents'
   >('tokens');
@@ -689,14 +691,26 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ cu
           </button>
         </div>
 
-        {/* QR Code Scanner Trigger Button */}
-        <button
-          onClick={() => setShowQRScanner(true)}
-          className="flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-all shadow-xs shrink-0 w-full sm:w-auto cursor-pointer"
-        >
-          <QrCode className="w-4 h-4" />
-          Scan Token QR Slip
-        </button>
+        {/* QR Code Scanner & Logout Triggers */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+          <button
+            onClick={() => setShowQRScanner(true)}
+            className="flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-all shadow-xs shrink-0 w-full sm:w-auto cursor-pointer"
+          >
+            <QrCode className="w-4 h-4" />
+            Scan Token QR Slip
+          </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center justify-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-800 transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tab 1: Token & Invoice Generator */}

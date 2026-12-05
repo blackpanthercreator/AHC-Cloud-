@@ -13,13 +13,15 @@ import {
   Trash2,
   AlertTriangle,
   Search,
+  LogOut,
 } from 'lucide-react';
 
 interface LabDashboardProps {
   currentUser: StaffUser;
+  onLogout?: () => void;
 }
 
-export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
+export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser, onLogout }) => {
   const [labOrders, setLabOrders] = useState<LabTestOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<LabTestOrder | null>(null);
   const [printableOrder, setPrintableOrder] = useState<LabTestOrder | null>(null);
@@ -103,6 +105,16 @@ export const LabDashboard: React.FC<LabDashboardProps> = ({ currentUser }) => {
             <span className="text-[10px] block uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Completed</span>
             <strong className="text-emerald-950 dark:text-emerald-100 text-sm font-bold tabular-nums">{completedOrders.length}</strong>
           </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center justify-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800 transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          )}
         </div>
       </div>
 

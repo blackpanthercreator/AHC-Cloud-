@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, MicOff, Sparkles, StopCircle, Loader2 } from 'lucide-react';
+import { Mic, MicOff, Sparkles, StopCircle, Loader2, WifiOff } from 'lucide-react';
 import { store } from '../../services/store';
 import { GeminiService } from '../../services/gemini';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 
 interface VoiceInputButtonProps {
   /**
@@ -41,6 +42,7 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
 }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const isOnline = useOnlineStatus();
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -215,6 +217,15 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
     if (isRecording) {
       stopRecordingAndTranscribe();
     } else {
+      if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        store.addToast(
+          'Offline Mode',
+          'Live voice dictation requires an internet connection. Please type notes directly while offline.',
+          'warning',
+          'Dictation'
+        );
+        return;
+      }
       startRecording();
     }
   };
@@ -236,6 +247,8 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
             ? 'Click to stop and transcribe with Gemini 3.5 Transcribe'
             : isTranscribing
             ? 'Transcribing audio...'
+            : !isOnline
+            ? 'Offline — Live voice dictation requires internet connection'
             : 'Click to record voice dictation (powered by gemini-3.5-transcribe)'
         }
         className={`inline-flex items-center gap-1.5 font-bold rounded-lg transition-all shadow-2xs select-none active:scale-95 cursor-pointer ${
@@ -245,6 +258,8 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
             ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse ring-2 ring-rose-400/50'
             : isTranscribing
             ? 'bg-teal-100 text-teal-800 border border-teal-300'
+            : !isOnline
+            ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300/80'
             : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300/80 hover:border-emerald-400'
         }`}
       >
@@ -262,6 +277,11 @@ export const VoiceInputButton: React.FC<VoiceInputButtonProps> = ({
           <>
             <Loader2 className="w-3.5 h-3.5 text-teal-700 animate-spin" />
             <span>Transcribing...</span>
+          </>
+        ) : !isOnline ? (
+          <>
+            <WifiOff className="w-3.5 h-3.5 text-amber-600" />
+            <span>{label || 'Voice (Offline)'}</span>
           </>
         ) : (
           <>

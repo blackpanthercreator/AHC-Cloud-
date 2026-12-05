@@ -244,6 +244,135 @@ export function buildHospitalAwareSystemInstruction(role: AssistantRole): string
   }
 }
 
+/**
+ * Local Offline Hospital Directory & Reference responder.
+ * Used ONLY when the browser is offline (navigator.onLine === false) so staff and patients
+ * can still look up cached doctors, timings, consultation fees, pharmacy inventory,
+ * lab panels, OPD queue load, and emergency hotlines without internet access.
+ */
+export function buildOfflineHospitalResponse(query: string, role: AssistantRole): string {
+  const q = (query || '').trim().toLowerCase();
+  const settings = store.getSettings();
+  const doctors = store.getStaff().filter((s) => s.role === 'doctor');
+  const medicines = store.getMedicines();
+  const tokens = store.getTokens();
+  const waitingCount = tokens.filter((t) => t.queueStatus === 'waiting').length;
+  const inConsultCount = tokens.filter((t) => t.queueStatus === 'in_consultation').length;
+
+  const isEmergency =
+    /\b(chest pain|unconscious|bleeding|stroke|paralysis|breath|seizure|heart attack|emergency|accident|1122)\b/i.test(
+      q
+    );
+
+  if (isEmergency) {
+    return [
+      '**EMERGENCY SAFETY NOTICE (Offline Reference)**',
+      '',
+      'If someone is experiencing chest pain, severe breathing difficulty, heavy bleeding, sudden weakness/paralysis, seizures, or loss of consciousness:',
+      `- **Call 1122 immediately** or contact AHC Emergency Desk at **${settings.emergencyContact || '+92 42 35789001'}** (Open 24/7).`,
+      `- Bring the patient directly to **${settings.hospitalName}** — ${settings.address}.`,
+      '',
+      '_Live AI clinical triage is offline right now; please seek immediate in-person emergency care._',
+    ].join('\n');
+  }
+
+  const sections: string[] = [];
+
+  const matchesTimingOrFee =
+    /\b(times?|timings?|hours?|open|close|fees?|costs?|prices?|charges?|opd|tokens?|queues?|address|locations?|phones?|contact|numbers?|branch|gulberg|cantt|nursing|home|speech|portal|pin|reports?|rx|prescriptions?)\b/i.test(
+      q
+    );
+  const matchesDoctor =
+    /\b(doctors?|dr\.?|specialists?|pediatrics?|pediatricians?|child|ent|ear|nose|throat|physicians?|medicine|rooms?|suites?|faculty|consultants?)\b/i.test(
+      q
+    );
+  const matchesLab =
+    /\b(labs?|tests?|blood|cbc|lft|rft|lipid|hba1c|sugar|glucose|dengue|typhoid|crp|tsh|thyroid|urine|pathology|diagnostics?|packages?|reports?)\b/i.test(
+      q
+    );
+  const matchesPharmacy =
+    /\b(medicines?|drugs?|pharmacy|stock|tablets?|capsules?|syrups?|injections?|insulin|formulary|available|paracetamol|amoxicillin|metformin|atorvastatin|omeprazole)\b/i.test(
+      q
+    );
+
+  if (matchesDoctor || role === 'hospital_info') {
+    const matchingDoctors = doctors.filter((d) => {
+      const hay = `${d.name} ${d.department || ''} ${d.specialty || ''}`.toLowerCase();
+      return q.split(/\s+/).some((word) => word.length > 2 && hay.includes(word));
+    });
+    const docsToShow = matchingDoctors.length > 0 ? matchingDoctors : doctors;
+    const doctorLines =
+      docsToShow.length > 0
+        ? docsToShow.map(
+            (d) =>
+              `- **${d.name}** — ${d.department || 'General Medicine'}${d.specialty ? ` (${d.specialty})` : ''}`
+          )
+        : [
+            '- **Dr. Farrukh** — Consultant Pediatrician (Room 102)',
+            '- **Dr. Umair** — Consultant ENT Specialist (Room 105)',
+            '- **Dr. Shahzad Ahmad** — Senior Consultant Physician & Internal Medicine',
+          ];
+    sections.push(`**Cached Specialist Doctors Directory**\n${doctorLines.join('\n')}`);
+  }
+
+  if (matchesTimingOrFee || (!matchesDoctor && !matchesLab && !matchesPharmacy)) {
+    sections.push(
+      [
+        `**${settings.hospitalName} — Timings, Fees & Contact (Local Cache)**`,
+        `- **Address:** ${settings.address} (Branch: 1-B, Guldasht Town, Zarar Shaheed Road, Lahore Cantt)`,
+        `- **Phone:** ${settings.phone} | **24/7 Emergency:** ${settings.emergencyContact || '1122'}`,
+        '- **Operating Hours:** Emergency 24/7 | OPD Daily 08:00 AM – 10:00 PM | Central Pharmacy 24/7 | Lab 24/7 Emergency (Routine collection 07:00 AM – 10:00 PM)',
+        `- **OPD Consultation Fee:** Rs. ${settings.defaultConsultationFee.toLocaleString()} (Standard range Rs. 2,000 – Rs. 2,500)`,
+        `- **Live Cached OPD Queue:** ${waitingCount} waiting • ${inConsultCount} in consultation`,
+        '- **Home Nursing Visits:** Rs. 3,000 – Rs. 3,500 per visit (book at Reception or via phone)',
+        '- **Patient Online Portal:** Log in using Patient ID (e.g., PAT-1001) or phone number + 4-digit PIN to view prescriptions and lab reports offline & online.',
+      ].join('\n')
+    );
+  }
+
+  if (matchesLab || role === 'lab_consultant') {
+    sections.push(
+      [
+        '**Diagnostic Laboratory Test Catalog (Cached)**',
+        '- Hematology & Infection: Complete Blood Count (CBC), ESR, CRP, Dengue NS1 / IgG / IgM, Typhoid Widal / TyphiDot',
+        '- Metabolic & Organ Panels: Liver Function Tests (LFT), Renal Function Tests (RFT / Creatinine / BUN), Lipid Profile, Fasting/Random Glucose, HbA1c, Serum Electrolytes, Thyroid Profile (TSH), Urine RE',
+      ].join('\n')
+    );
+  }
+
+  if (matchesPharmacy || role === 'pharmacy_advisor' || role === 'clinical_consult') {
+    const queryWords = q.split(/\s+/).filter((w) => w.length > 2);
+    const matchedMeds = medicines.filter((m) =>
+      queryWords.some(
+        (w) =>
+          m.name.toLowerCase().includes(w) ||
+          (m.salt || '').toLowerCase().includes(w) ||
+          (m.category || '').toLowerCase().includes(w)
+      )
+    );
+    const medsList = (matchedMeds.length > 0 ? matchedMeds : medicines.filter((m) => m.quantity > 0)).slice(
+      0,
+      10
+    );
+    if (medsList.length > 0) {
+      const medLines = medsList.map((m) => {
+        const priceNote = typeof m.unitPrice === 'number' ? ` — Rs. ${m.unitPrice}` : '';
+        return `- **${m.name}**${m.salt ? ` [${m.salt}]` : ''}${m.category ? ` (${m.category})` : ''}: ${m.quantity > 0 ? `${m.quantity} in stock` : 'Out of stock'}${priceNote}`;
+      });
+      sections.push(
+        `**Cached Central Pharmacy Formulary (${matchedMeds.length > 0 ? 'Matching Items' : 'In-Stock Sample'})**\n${medLines.join('\n')}`
+      );
+    }
+  }
+
+  const preset = ROLE_PRESETS[role] || ROLE_PRESETS.hospital_info;
+  sections.push(
+    `_Offline Mode (${preset.name}): Answered from locally cached hospital records. Reconnect to the internet for full Gemini AI clinical reasoning, differential diagnosis, or voice transcription._`
+  );
+
+  return sections.join('\n\n');
+}
+
 async function extractHttpError(res: Response, fallbackLabel: string): Promise<string> {
   const contentType = res.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { StaffUser, Patient, Role } from './types';
 import { store } from './services/store';
 import { AHCLogo } from './components/common/AHCLogo';
@@ -44,6 +44,7 @@ import {
   Printer,
   MoreVertical,
   X,
+  ChevronDown,
 } from 'lucide-react';
 
 export default function App() {
@@ -97,6 +98,8 @@ export default function App() {
   }>({ isOpen: false, type: 'attendance' });
 
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   const isOnline = useOnlineStatus();
 
@@ -109,12 +112,23 @@ export default function App() {
     const handleOfflineReady = () => {
       store.addToast(
         'Offline Mode Ready',
-        'AHC Cloud is cached locally so staff can continue working if internet drops.',
+        'AHC Cloud (portals, AI Directory, and logout controls) is cached locally so you can keep working offline.',
         'success'
       );
     };
+    const handlePwaUpdated = () => {
+      store.addToast(
+        'Offline Cache Updated',
+        'Latest AHC Cloud features and AI Assistant updates are now saved for offline mode.',
+        'info'
+      );
+    };
     window.addEventListener('ahc_pwa_offline_ready', handleOfflineReady);
-    return () => window.removeEventListener('ahc_pwa_offline_ready', handleOfflineReady);
+    window.addEventListener('ahc_pwa_updated', handlePwaUpdated);
+    return () => {
+      window.removeEventListener('ahc_pwa_offline_ready', handleOfflineReady);
+      window.removeEventListener('ahc_pwa_updated', handlePwaUpdated);
+    };
   }, []);
 
   // Global Keyboard Shortcuts Listener (Ctrl+K, Ctrl+N, Ctrl+D, Ctrl+J, Ctrl+M, Shift+?)
@@ -171,12 +185,24 @@ export default function App() {
         if (isCommandPaletteOpen) setIsCommandPaletteOpen(false);
         if (isGeminiChatOpen) setIsGeminiChatOpen(false);
         if (isGeminiTranscribeOpen) setIsGeminiTranscribeOpen(false);
+        if (isProfileMenuOpen) setIsProfileMenuOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCommandPaletteOpen, isGeminiChatOpen, isGeminiTranscribeOpen]);
+  }, [isCommandPaletteOpen, isGeminiChatOpen, isGeminiTranscribeOpen, isProfileMenuOpen]);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isProfileMenuOpen]);
 
   // Global custom events for opening Gemini chat & transcription
   useEffect(() => {
@@ -383,6 +409,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setIsProfileMenuOpen(false);
     setCurrentUser(null);
     setActivePortalRole(null);
     setIsScreenLocked(false);
@@ -673,44 +700,82 @@ export default function App() {
             {/* Real-time Notification Bell Drawer */}
             <NotificationDrawer />
 
-            {/* Current Session Profile Info with Custom Photo Upload */}
-            <button
-              onClick={() => setIsPhotoModalOpen(true)}
-              className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-teal-50/50 border border-slate-200 dark:border-slate-700 hover:border-teal-200 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs transition-all cursor-pointer group"
-              title="Click to change profile photo"
-            >
-              <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 border border-teal-200 shadow-xs">
-                {(isStaff ? staffData?.photoUrl : patientData?.photoUrl) ? (
-                  <img
-                    src={isStaff ? staffData?.photoUrl : patientData?.photoUrl}
-                    alt={isStaff ? staffData?.name : patientData?.name}
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  isStaff ? staffData?.name.substring(0, 2).toUpperCase() : patientData?.name.substring(0, 2).toUpperCase()
-                )}
-                <div className="absolute inset-0 bg-teal-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                  <Camera className="w-3.5 h-3.5" />
+            {/* Current Session Profile Menu with Photo Upload & Log Out */}
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={isProfileMenuOpen}
+                className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-teal-50/50 border border-slate-200 dark:border-slate-700 hover:border-teal-200 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs transition-all cursor-pointer group"
+                title="Profile options & Log Out"
+              >
+                <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 border border-teal-200 shadow-xs">
+                  {(isStaff ? staffData?.photoUrl : patientData?.photoUrl) ? (
+                    <img
+                      src={isStaff ? staffData?.photoUrl : patientData?.photoUrl}
+                      alt={isStaff ? staffData?.name : patientData?.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    isStaff ? staffData?.name.substring(0, 2).toUpperCase() : patientData?.name.substring(0, 2).toUpperCase()
+                  )}
                 </div>
-              </div>
-              <div className="hidden sm:block text-left">
-                <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-teal-900 block leading-tight flex items-center gap-1 max-w-[120px] truncate">
-                  {isStaff ? staffData?.name : patientData?.name}
-                </span>
-                <span className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">
-                  {isStaff ? activePortalRole?.toUpperCase() : `PATIENT (${patientData?.id})`}
-                </span>
-              </div>
-            </button>
+                <div className="hidden sm:block text-left">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-teal-900 block leading-tight flex items-center gap-1 max-w-[120px] truncate">
+                    {isStaff ? staffData?.name : patientData?.name}
+                  </span>
+                  <span className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">
+                    {isStaff ? activePortalRole?.toUpperCase() : `PATIENT (${patientData?.id})`}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    isProfileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-            <button
-              onClick={handleLogout}
-              className="p-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 hover:text-rose-600 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+              {isProfileMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-50"
+                >
+                  <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {isStaff ? staffData?.name : patientData?.name}
+                    </p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                      {isStaff ? `${activePortalRole?.toUpperCase()} PORTAL` : `PATIENT (${patientData?.id})`}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      setIsPhotoModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-slate-800 hover:text-teal-800 dark:hover:text-teal-300 transition-colors cursor-pointer text-left"
+                  >
+                    <Camera className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <span>Change Profile Photo</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 mt-0.5 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>Log Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -768,23 +833,23 @@ export default function App() {
       {/* Main Dashboard Workspace Content */}
       <main className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 w-full flex-1">
         {activePortalRole === 'receptionist' && staffData && (
-          <ReceptionistDashboard currentUser={staffData} />
+          <ReceptionistDashboard currentUser={staffData} onLogout={handleLogout} />
         )}
 
         {activePortalRole === 'doctor' && staffData && (
-          <DoctorDashboard currentUser={staffData} />
+          <DoctorDashboard currentUser={staffData} onLogout={handleLogout} />
         )}
 
         {activePortalRole === 'lab' && staffData && (
-          <LabDashboard currentUser={staffData} />
+          <LabDashboard currentUser={staffData} onLogout={handleLogout} />
         )}
 
         {activePortalRole === 'pharmacy' && staffData && (
-          <PharmacyDashboard currentUser={staffData} />
+          <PharmacyDashboard currentUser={staffData} onLogout={handleLogout} />
         )}
 
         {activePortalRole === 'admin' && staffData && (
-          <AdminDashboard currentUser={staffData} />
+          <AdminDashboard currentUser={staffData} onLogout={handleLogout} />
         )}
 
         {activePortalRole === 'patient' && patientData && (
